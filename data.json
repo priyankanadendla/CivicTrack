@@ -1,0 +1,59 @@
+{
+  "departments": [
+    {
+      "id": "d1",
+      "name": "Sanitation Department",
+      "category": "Waste & cleanliness"
+    },
+    {
+      "id": "d2",
+      "name": "Roads & Infrastructure",
+      "category": "Roads and streetlights"
+    },
+    {
+      "id": "d3",
+      "name": "Water Supply",
+      "category": "Water and drainage"
+    },
+    {
+      "id": "d4",
+      "name": "Public Health",
+      "category": "Public health services"
+    }
+  ],
+  "complaints": [
+    {
+      "id": "p1",
+      "reference": "CT-1001",
+      "title": "Garbage not collected",
+      "description": "Waste has not been collected for several days.",
+      "citizen": "Demo Citizen",
+      "area": "Lakshmi Nagar",
+      "department": "Sanitation Department",
+      "priority": "High",
+      "status": "Submitted"
+    },
+    {
+      "id": "p2",
+      "reference": "CT-1002",
+      "title": "Streetlight not working",
+      "description": "Streetlight near the park is not working.",
+      "citizen": "Ravi Kumar",
+      "area": "Green Park Road",
+      "department": "Roads & Infrastructure",
+      "priority": "Medium",
+      "status": "In Progress"
+    },
+    {
+      "id": "p3",
+      "reference": "CT-1003",
+      "title": "Low water pressure",
+      "description": "Water pressure is low in the morning.",
+      "citizen": "Sana Ali",
+      "area": "Market Street",
+      "department": "Water Supply",
+      "priority": "Low",
+      "status": "Resolved"
+    }
+  ]
+}
