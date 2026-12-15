@@ -213,7 +213,7 @@ test('CSV import creates valid complaints in one batch', async () => {
     'title,citizen,area,priority,description',
     'Damaged footpath,Test Citizen,Ward 8,High,Near the library',
     'Overflowing bin,Another Citizen,Ward 2,Medium,Main road',
-  ].join('\\n');
+  ].join('\n');
   const { response, body } = await jsonRequest('/api/complaints/import', {
     method: 'POST',
     body: JSON.stringify({ csv }),
@@ -228,7 +228,7 @@ test('CSV import rejects invalid rows without partially importing', async () => 
     'title,citizen,area,priority',
     'Valid complaint,Test Citizen,Ward 8,High',
     'Invalid complaint,,Ward 2,Medium',
-  ].join('\\n');
+  ].join('\n');
   const { response, body } = await jsonRequest('/api/complaints/import', {
     method: 'POST',
     body: JSON.stringify({ csv }),
@@ -243,11 +243,11 @@ test('CSV import rejects invalid rows without partially importing', async () => 
 test('CSV import enforces required headers and batch size', async () => {
   const missing = await jsonRequest('/api/complaints/import', {
     method: 'POST',
-    body: JSON.stringify({ csv: 'title,area\\nRoad issue,Ward 1' }),
+    body: JSON.stringify({ csv: 'title,area\nRoad issue,Ward 1' }),
   });
   assert.equal(missing.response.status, 400);
   assert.match(missing.body.error, /citizen/);
-  const tooManyRows = ['title,citizen,area', ...Array.from({ length: 101 }, (_, i) => `Issue ${i},Citizen,Ward 1`)].join('\\n');
+  const tooManyRows = ['title,citizen,area', ...Array.from({ length: 101 }, (_, i) => `Issue ${i},Citizen,Ward 1`)].join('\n');
   const oversized = await jsonRequest('/api/complaints/import', {
     method: 'POST',
     body: JSON.stringify({ csv: tooManyRows }),
