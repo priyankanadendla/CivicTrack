@@ -110,6 +110,12 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname.startsWith('/api/departments/') && req.method === 'GET' && !url.pathname.endsWith('/complaints') && !url.pathname.endsWith('/search')) {
+      const id = decodeURIComponent(url.pathname.slice('/api/departments/'.length));
+      const department = readData().departments.find((item) => item.id === id);
+      return department ? sendJson(res, 200, { department }) : sendJson(res, 404, { error: 'Department not found.' });
+    }
+
   if (url.pathname.startsWith('/api/citizens/') && url.pathname.endsWith('/complaints') && req.method === 'GET') {
       const citizen = decodeURIComponent(url.pathname.slice('/api/citizens/'.length, -'/complaints'.length)).trim().toLowerCase();
       if (!citizen) return sendJson(res, 400, { error: 'Citizen name is required.' });

@@ -224,3 +224,11 @@ test('citizen complaint listing matches names case-insensitively', async () => {
   assert.equal(body.total, 1);
   assert.equal(body.complaints[0].reference, 'CT-1002');
 });
+
+test('department detail endpoint returns a known department', async () => {
+  const { response, body } = await jsonRequest('/api/departments/d1');
+  assert.equal(response.status, 200);
+  assert.equal(body.department.name, 'Sanitation Department');
+  const missing = await jsonRequest('/api/departments/unknown');
+  assert.equal(missing.response.status, 404);
+});
