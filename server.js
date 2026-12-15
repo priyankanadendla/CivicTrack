@@ -110,6 +110,13 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname.startsWith('/api/citizens/') && url.pathname.endsWith('/complaints') && req.method === 'GET') {
+      const citizen = decodeURIComponent(url.pathname.slice('/api/citizens/'.length, -'/complaints'.length)).trim().toLowerCase();
+      if (!citizen) return sendJson(res, 400, { error: 'Citizen name is required.' });
+      const complaints = readData().complaints.filter((item) => String(item.citizen || '').trim().toLowerCase() === citizen);
+      return sendJson(res, 200, { citizen, total: complaints.length, complaints });
+    }
+
   if (url.pathname.startsWith('/api/complaints/reference/') && req.method === 'GET') {
       const reference = decodeURIComponent(url.pathname.slice('/api/complaints/reference/'.length)).trim().toLowerCase();
       const complaint = readData().complaints.find((item) => String(item.reference || '').toLowerCase() === reference);

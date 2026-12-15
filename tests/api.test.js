@@ -217,3 +217,10 @@ test('public complaint reference lookup returns a matching record', async () => 
   const missing = await jsonRequest('/api/complaints/reference/CT-9999');
   assert.equal(missing.response.status, 404);
 });
+
+test('citizen complaint listing matches names case-insensitively', async () => {
+  const { response, body } = await jsonRequest('/api/citizens/ravi%20kumar/complaints');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 1);
+  assert.equal(body.complaints[0].reference, 'CT-1002');
+});
