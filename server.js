@@ -5,10 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { generateReference } = require('./lib/reference');
+const { appendAuditEvent, readAuditEvents } = require('./lib/audit-log');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_FILE = process.env.CIVICTRACK_DATA_FILE || path.join(ROOT, 'data.json');
+const AUDIT_FILE = process.env.CIVICTRACK_AUDIT_FILE || path.join(path.dirname(DATA_FILE), 'audit-log.jsonl');
 const PORT = Number(process.env.PORT) || 4200;
 const MAX_BODY_BYTES = 1024 * 1024;
 const STATUSES = new Set(['Submitted', 'In Progress', 'Resolved', 'Rejected']);
@@ -135,6 +137,10 @@ async function handleApi(req, res, url) {
   }
   if (collection === 'data') return sendJson(res, 405, { error: 'Method not allowed.' });
 
+  if (collection === 'complaints' && id && segments[3] === 'history' && req.method === 'GET') {
+    return sendJson(res, 200, readAuditEvents(AUDIT_FILE, id));
+  }
+
   if (req.method === 'GET' && !id) {
     return sendJson(res, 200, data[collection]);
   }
@@ -152,6 +158,7 @@ async function handleApi(req, res, url) {
     data[collection] = data[collection].filter((item) => item.id !== id);
     if (data[collection].length === originalLength) return sendJson(res, 404, { error: 'Record not found.' });
     writeData(data);
+    if (collection === 'complaints') appendAuditEvent(AUDIT_FILE, { complaintId: id, action: 'deleted', changes: {} });
     return sendJson(res, 200, { ok: true });
   }
 
@@ -182,6 +189,7 @@ async function handleApi(req, res, url) {
       };
       data.complaints.unshift(complaint);
       writeData(data);
+      appendAuditEvent(AUDIT_FILE, { complaintId: complaint.id, action: 'created', changes: { reference: complaint.reference, status: complaint.status } });
       return sendJson(res, 201, complaint);
     }
 
@@ -195,6 +203,7 @@ async function handleApi(req, res, url) {
     };
     data.complaints[data.complaints.findIndex((item) => item.id === id)] = updated;
     writeData(data);
+    appendAuditEvent(AUDIT_FILE, { complaintId: id, action: input.status && input.status !== current.status ? 'status_changed' : 'updated', changes: input });
     return sendJson(res, 200, updated);
   }
 
