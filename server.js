@@ -110,6 +110,12 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname.startsWith('/api/complaints/reference/') && req.method === 'GET') {
+      const reference = decodeURIComponent(url.pathname.slice('/api/complaints/reference/'.length)).trim().toLowerCase();
+      const complaint = readData().complaints.find((item) => String(item.reference || '').toLowerCase() === reference);
+      return complaint ? sendJson(res, 200, { complaint }) : sendJson(res, 404, { error: 'Complaint reference not found.' });
+    }
+
   if (url.pathname === '/api/complaints/recent' && req.method === 'GET') {
       const limit = Number(url.searchParams.get('limit') || 5);
       if (!Number.isInteger(limit) || limit < 1 || limit > 50) return sendJson(res, 400, { error: 'Limit must be between 1 and 50.' });
