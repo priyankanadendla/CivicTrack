@@ -115,9 +115,10 @@ test('complaint can be created, updated and deleted', async () => {
   assert.equal(deleted.response.status, 200);
   assert.equal(deleted.body.ok, true);
 
-  const missing = await jsonRequest(`/api/complaints/${created.body.id}`);
-  assert.equal(missing.response.status, 200);
-  assert.equal(missing.body.length, 3);
+  const remaining = await jsonRequest('/api/complaints');
+  assert.equal(remaining.response.status, 200);
+  assert.equal(remaining.body.length, 3);
+  assert.equal(remaining.body.some((item) => item.id === created.body.id), false);
 });
 
 test('malformed JSON receives a clear client error', async () => {
