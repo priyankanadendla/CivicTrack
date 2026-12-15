@@ -110,6 +110,12 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/priority-queue' && req.method === 'GET') {
+      const rank = { High: 0, Medium: 1, Low: 2 };
+      const complaints = readData().complaints.filter((item) => !['Resolved', 'Rejected'].includes(item.status)).sort((a, b) => (rank[a.priority] ?? 9) - (rank[b.priority] ?? 9));
+      return sendJson(res, 200, { total: complaints.length, complaints });
+    }
+
   if (url.pathname === '/api/departments/search' && req.method === 'GET') {
       const query = (url.searchParams.get('q') || '').trim().toLowerCase();
       if (!query) return sendJson(res, 400, { error: 'A non-empty department search query is required.' });
