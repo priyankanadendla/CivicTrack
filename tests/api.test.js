@@ -145,3 +145,10 @@ test('dashboard summary reports live complaint totals', async () => {
   assert.equal(body.resolved, 1);
   assert.equal(body.resolutionRate, 33);
 });
+
+test('dashboard status breakdown includes every supported status', async () => {
+  const { response, body } = await jsonRequest('/api/dashboard/status-breakdown');
+  assert.equal(response.status, 200);
+  assert.deepEqual(Object.keys(body.counts), ['Submitted', 'In Progress', 'Resolved', 'Rejected']);
+  assert.equal(body.total, 3);
+});
