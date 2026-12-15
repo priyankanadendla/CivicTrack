@@ -154,6 +154,9 @@ async function handleApi(req, res, url) {
   if (req.method !== 'POST' && !id) return sendJson(res, 400, { error: 'A record ID is required.' });
 
   if (req.method === 'DELETE') {
+    if (collection === 'departments' && data.complaints.some((complaint) => complaint.department === data.departments.find((item) => item.id === id)?.name)) {
+      return sendJson(res, 409, { error: 'Department is assigned to complaints and cannot be deleted.' });
+    }
     const originalLength = data[collection].length;
     data[collection] = data[collection].filter((item) => item.id !== id);
     if (data[collection].length === originalLength) return sendJson(res, 404, { error: 'Record not found.' });
@@ -167,6 +170,27 @@ async function handleApi(req, res, url) {
     input = await readRequestBody(req);
   } catch (error) {
     return sendJson(res, error.statusCode || 400, { error: error.message });
+  }
+
+  if (collection === 'departments') {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    const category = typeof input.category === 'string' ? input.category.trim() : '';
+    if (!name || name.length > 120) return sendJson(res, 400, { error: 'Department name is required and must be 120 characters or fewer.' });
+    if (category.length > 160) return sendJson(res, 400, { error: 'Department category must be 160 characters or fewer.' });
+    const duplicate = data.departments.some((item) => item.name.toLowerCase() === name.toLowerCase() && item.id !== id);
+    if (duplicate) return sendJson(res, 409, { error: 'A department with this name already exists.' });
+    if (req.method === 'POST') {
+      const department = { id: randomUUID(), name, category };
+      data.departments.push(department);
+      writeData(data);
+      return sendJson(res, 201, department);
+    }
+    const current = data.departments.find((item) => item.id === id);
+    if (!current) return sendJson(res, 404, { error: 'Department not found.' });
+    const updated = { ...current, name, category };
+    data.departments[data.departments.findIndex((item) => item.id === id)] = updated;
+    writeData(data);
+    return sendJson(res, 200, updated);
   }
 
   if (collection === 'complaints') {
