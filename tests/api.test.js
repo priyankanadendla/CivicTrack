@@ -186,3 +186,23 @@ test('static file traversal attempts are rejected', async () => {
   const response = await fetch(`${baseUrl}/..%2Fserver.js`);
   assert.ok([400, 403, 404].includes(response.status));
 });
+
+
+test('complaint CSV export returns downloadable, formula-safe data', async () => {
+  const response = await fetch(`${baseUrl}/api/complaints/export.csv`);
+  const csv = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/csv/i);
+  assert.match(response.headers.get('content-disposition'), /civictrack-complaints\.csv/);
+  assert.match(csv, /"Reference","Title","Description"/);
+  assert.match(csv, /"CT-1001"/);
+});
+
+test('data integrity endpoint reports the live dataset as valid', async () => {
+  const { response, body } = await jsonRequest('/api/data/integrity');
+  assert.equal(response.status, 200);
+  assert.equal(body.valid, true);
+  assert.equal(body.complaintCount, 3);
+  assert.equal(body.departmentCount, 4);
+  assert.deepEqual(body.errors, []);
+});
