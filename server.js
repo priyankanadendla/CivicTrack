@@ -1,6 +1,247 @@
-const http=require('http'),fs=require('fs'),path=require('path'),ROOT=__dirname,DATA=path.join(ROOT,'data.json'),PORT=Number(process.env.PORT)||4200;
-const seed={departments:[{id:'d1',name:'Sanitation Department',category:'Waste & cleanliness'},{id:'d2',name:'Roads & Infrastructure',category:'Roads and streetlights'},{id:'d3',name:'Water Supply',category:'Water and drainage'},{id:'d4',name:'Public Health',category:'Public health services'}],complaints:[{id:'p1',reference:'CT-1001',title:'Garbage not collected',description:'Waste has not been collected for several days.',citizen:'Demo Citizen',area:'Lakshmi Nagar',department:'Sanitation Department',priority:'High',status:'Submitted'},{id:'p2',reference:'CT-1002',title:'Streetlight not working',description:'Streetlight near the park is not working.',citizen:'Ravi Kumar',area:'Green Park Road',department:'Roads & Infrastructure',priority:'Medium',status:'In Progress'},{id:'p3',reference:'CT-1003',title:'Low water pressure',description:'Water pressure is low in the morning.',citizen:'Sana Ali',area:'Market Street',department:'Water Supply',priority:'Low',status:'Resolved'}]};
-if(!fs.existsSync(DATA))fs.writeFileSync(DATA,JSON.stringify(seed,null,2));const read=()=>JSON.parse(fs.readFileSync(DATA,'utf8')),write=d=>fs.writeFileSync(DATA,JSON.stringify(d,null,2));
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript'};
-function send(res,s,obj){res.writeHead(s,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
-http.createServer((req,res)=>{let u=new URL(req.url,'http://localhost');if(u.pathname==='/api/health')return send(res,200,{status:'ok',app:'CivicTrack'});if(u.pathname.startsWith('/api/')){let p=u.pathname.split('/').filter(Boolean),col=p[1],id=p[2],db=read();if(col==='data'&&req.method==='GET')return send(res,200,db);if(!['complaints','departments'].includes(col))return send(res,404,{error:'Unknown resource'});let raw='';req.on('data',c=>raw+=c);req.on('end',()=>{try{if(req.method==='GET')return send(res,200,db[col]);if(req.method==='POST'){let item=JSON.parse(raw);if(!item.title||!item.citizen||!item.area)return send(res,400,{error:'Title, citizen and area are required'});item.id=Date.now().toString(36);item.reference='CT-'+Math.floor(1000+Math.random()*9000);item.status=item.status||'Submitted';db[col].unshift(item);write(db);return send(res,201,item)}if(req.method==='PUT'){let i=db[col].findIndex(x=>x.id===id);if(i<0)return send(res,404,{error:'Record not found'});db[col][i]={...db[col][i],...JSON.parse(raw),id};write(db);return send(res,200,db[col][i])}if(req.method==='DELETE'){let n=db[col].length;db[col]=db[col].filter(x=>x.id!==id);if(n===db[col].length)return send(res,404,{error:'Record not found'});write(db);return send(res,200,{ok:true})}return send(res,405,{error:'Method not allowed'})}catch(e){return send(res,400,{error:e.message})}});return}let name=u.pathname==='/'?'index.html':path.basename(u.pathname),f=path.join(ROOT,'public',name);fs.readFile(f,(e,b)=>{if(e){res.writeHead(404);return res.end('Not found')}res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'});res.end(b)})}).listen(PORT,()=>console.log(`CivicTrack running at http://localhost:${PORT}`));
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+
+const ROOT = __dirname;
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const DATA_FILE = process.env.CIVICTRACK_DATA_FILE || path.join(ROOT, 'data.json');
+const PORT = Number(process.env.PORT) || 4200;
+const MAX_BODY_BYTES = 1024 * 1024;
+const STATUSES = new Set(['Submitted', 'In Progress', 'Resolved', 'Rejected']);
+const PRIORITIES = new Set(['Low', 'Medium', 'High']);
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+};
+
+const seed = {
+  departments: [
+    { id: 'd1', name: 'Sanitation Department', category: 'Waste & cleanliness' },
+    { id: 'd2', name: 'Roads & Infrastructure', category: 'Roads and streetlights' },
+    { id: 'd3', name: 'Water Supply', category: 'Water and drainage' },
+    { id: 'd4', name: 'Public Health', category: 'Public health services' },
+  ],
+  complaints: [
+    { id: 'p1', reference: 'CT-1001', title: 'Garbage not collected', description: 'Waste has not been collected for several days.', citizen: 'Demo Citizen', area: 'Lakshmi Nagar', department: 'Sanitation Department', priority: 'High', status: 'Submitted' },
+    { id: 'p2', reference: 'CT-1002', title: 'Streetlight not working', description: 'Streetlight near the park is not working.', citizen: 'Ravi Kumar', area: 'Green Park Road', department: 'Roads & Infrastructure', priority: 'Medium', status: 'In Progress' },
+    { id: 'p3', reference: 'CT-1003', title: 'Low water pressure', description: 'Water pressure is low in the morning.', citizen: 'Sana Ali', area: 'Market Street', department: 'Water Supply', priority: 'Low', status: 'Resolved' },
+  ],
+};
+
+function ensureDataFile() {
+  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+  if (!fs.existsSync(DATA_FILE)) {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(seed, null, 2));
+  }
+}
+
+function readData() {
+  ensureDataFile();
+  return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+}
+
+function writeData(data) {
+  const temporaryFile = `${DATA_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(temporaryFile, JSON.stringify(data, null, 2));
+  fs.renameSync(temporaryFile, DATA_FILE);
+}
+
+function sendJson(res, statusCode, payload) {
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(JSON.stringify(payload));
+}
+
+function readRequestBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    let bytes = 0;
+    req.setEncoding('utf8');
+    req.on('data', (chunk) => {
+      bytes += Buffer.byteLength(chunk);
+      if (bytes > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('Request body is too large.'), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      body += chunk;
+    });
+    req.on('end', () => {
+      if (!body.trim()) return resolve({});
+      try {
+        resolve(JSON.parse(body));
+      } catch {
+        reject(Object.assign(new Error('Request body must contain valid JSON.'), { statusCode: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function validateComplaint(input, existing = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return 'A complaint object is required.';
+  }
+
+  const fields = ['title', 'citizen', 'area'];
+  for (const field of fields) {
+    const value = input[field] ?? existing[field];
+    if (typeof value !== 'string' || !value.trim()) {
+      return `${field} is required.`;
+    }
+    if (value.trim().length > 160) {
+      return `${field} must be 160 characters or fewer.`;
+    }
+  }
+
+  const priority = input.priority ?? existing.priority ?? 'Medium';
+  const status = input.status ?? existing.status ?? 'Submitted';
+  if (!PRIORITIES.has(priority)) return 'Priority must be Low, Medium or High.';
+  if (!STATUSES.has(status)) return 'Status is not supported.';
+  return null;
+}
+
+async function handleApi(req, res, url) {
+  if (url.pathname === '/api/health' && req.method === 'GET') {
+    return sendJson(res, 200, { status: 'ok', app: 'CivicTrack' });
+  }
+
+  const segments = url.pathname.split('/').filter(Boolean);
+  const collection = segments[1];
+  const id = segments[2];
+
+  if (segments[0] !== 'api' || !['data', 'complaints', 'departments'].includes(collection)) {
+    return sendJson(res, 404, { error: 'API route not found.' });
+  }
+
+  let data;
+  try {
+    data = readData();
+  } catch {
+    return sendJson(res, 500, { error: 'Unable to read application data.' });
+  }
+
+  if (collection === 'data' && req.method === 'GET' && segments.length === 2) {
+    return sendJson(res, 200, data);
+  }
+  if (collection === 'data') return sendJson(res, 405, { error: 'Method not allowed.' });
+
+  if (req.method === 'GET' && !id) {
+    return sendJson(res, 200, data[collection]);
+  }
+
+  if (!['POST', 'PUT', 'DELETE'].includes(req.method)) {
+    res.setHeader('Allow', id ? 'GET, PUT, DELETE' : 'GET, POST');
+    return sendJson(res, 405, { error: 'Method not allowed.' });
+  }
+
+  if (req.method === 'POST' && id) return sendJson(res, 404, { error: 'Record not found.' });
+  if (req.method !== 'POST' && !id) return sendJson(res, 400, { error: 'A record ID is required.' });
+
+  if (req.method === 'DELETE') {
+    const originalLength = data[collection].length;
+    data[collection] = data[collection].filter((item) => item.id !== id);
+    if (data[collection].length === originalLength) return sendJson(res, 404, { error: 'Record not found.' });
+    writeData(data);
+    return sendJson(res, 200, { ok: true });
+  }
+
+  let input;
+  try {
+    input = await readRequestBody(req);
+  } catch (error) {
+    return sendJson(res, error.statusCode || 400, { error: error.message });
+  }
+
+  if (collection === 'complaints') {
+    const current = req.method === 'PUT' ? data.complaints.find((item) => item.id === id) : {};
+    if (req.method === 'PUT' && !current) return sendJson(res, 404, { error: 'Record not found.' });
+    const validationError = validateComplaint(input, current);
+    if (validationError) return sendJson(res, 400, { error: validationError });
+
+    if (req.method === 'POST') {
+      const complaint = {
+        id: randomUUID(),
+        reference: `CT-${Date.now().toString(36).toUpperCase()}`,
+        title: input.title.trim(),
+        description: typeof input.description === 'string' ? input.description.trim() : '',
+        citizen: input.citizen.trim(),
+        area: input.area.trim(),
+        department: typeof input.department === 'string' ? input.department.trim() : '',
+        priority: input.priority || 'Medium',
+        status: input.status || 'Submitted',
+      };
+      data.complaints.unshift(complaint);
+      writeData(data);
+      return sendJson(res, 201, complaint);
+    }
+
+    const updated = {
+      ...current,
+      ...input,
+      id: current.id,
+      title: input.title?.trim() ?? current.title,
+      citizen: input.citizen?.trim() ?? current.citizen,
+      area: input.area?.trim() ?? current.area,
+    };
+    data.complaints[data.complaints.findIndex((item) => item.id === id)] = updated;
+    writeData(data);
+    return sendJson(res, 200, updated);
+  }
+
+  return sendJson(res, 405, { error: 'Department changes are not supported yet.' });
+}
+
+function createServer() {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname.startsWith('/api/')) {
+      try {
+        await handleApi(req, res, url);
+      } catch {
+        if (!res.headersSent) sendJson(res, 500, { error: 'Unexpected server error.' });
+      }
+      return;
+    }
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { Allow: 'GET, HEAD' });
+      return res.end('Method not allowed');
+    }
+
+    const requestedPath = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
+    const filePath = path.resolve(PUBLIC_DIR, `.${requestedPath}`);
+    if (!filePath.startsWith(PUBLIC_DIR + path.sep)) {
+      res.writeHead(403);
+      return res.end('Forbidden');
+    }
+
+    fs.readFile(filePath, (error, content) => {
+      if (error) {
+        res.writeHead(error.code === 'ENOENT' ? 404 : 500);
+        return res.end(error.code === 'ENOENT' ? 'Not found' : 'Unable to read file');
+      }
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[path.extname(filePath)] || 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(req.method === 'HEAD' ? undefined : content);
+    });
+  });
+}
+
+if (require.main === module) {
+  createServer().listen(PORT, () => {
+    console.log(`CivicTrack running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = { createServer, validateComplaint, readData, writeData };
