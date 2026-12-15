@@ -110,6 +110,16 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/health/ready' && req.method === 'GET') {
+      try {
+        const data = readData();
+        if (!Array.isArray(data.complaints) || !Array.isArray(data.departments)) throw new Error('Invalid data shape');
+        return sendJson(res, 200, { status: 'ready', checks: { dataStore: 'ok', complaints: 'ok', departments: 'ok' } });
+      } catch {
+        return sendJson(res, 503, { status: 'not_ready', checks: { dataStore: 'failed' } });
+      }
+    }
+
   if (url.pathname === '/api/complaints/priority-queue' && req.method === 'GET') {
       const rank = { High: 0, Medium: 1, Low: 2 };
       const complaints = readData().complaints.filter((item) => !['Resolved', 'Rejected'].includes(item.status)).sort((a, b) => (rank[a.priority] ?? 9) - (rank[b.priority] ?? 9));
