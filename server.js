@@ -110,6 +110,19 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/export.csv' && req.method === 'GET') {
+      const records = readData().complaints;
+      const columns = ['reference', 'title', 'area', 'department', 'priority', 'status'];
+      const cell = (value) => {
+        let text = String(value ?? '').replace(/\r?\n/g, ' ');
+        if (/^[=+@\-]/.test(text)) text = "'" + text;
+        return '"' + text.replace(/"/g, '""') + '"';
+      };
+      const csv = [columns.join(','), ...records.map((item) => columns.map((key) => cell(item[key])).join(','))].join('\r\n');
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="civictrack-complaints.csv"', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(csv);
+    }
+
   if (url.pathname === '/api/public/statistics' && req.method === 'GET') {
       const records = readData().complaints;
       const byStatus = Object.fromEntries(['Submitted', 'In Progress', 'Resolved', 'Rejected'].map((status) => [status, records.filter((item) => item.status === status).length]));
