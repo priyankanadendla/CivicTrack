@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {validateComplaintComment}=require('../lib/comment-policy');
+test('normalizes and accepts ordinary comments',()=>assert.deepEqual(validateComplaintComment('  Helpful update  ').value,'Helpful update'));
+test('rejects empty, oversized, linked and control-character comments',()=>{assert.equal(validateComplaintComment(' ').valid,false);assert.equal(validateComplaintComment('https://example.com').valid,false);assert.equal(validateComplaintComment('a\u0000b').valid,false);assert.equal(validateComplaintComment('long',{maxLength:2}).valid,false);});
