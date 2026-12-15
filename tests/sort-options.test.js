@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {parseSortOptions}=require('../lib/sort-options');
+test('accepts allowlisted sort keys and directions',()=>assert.deepEqual(parseSortOptions('createdAt:DESC',['createdAt','priority'],{defaultField:'priority'}),{field:'createdAt',direction:'desc'}));
+test('falls back from unknown fields and rejects invalid directions',()=>{assert.deepEqual(parseSortOptions('privateColumn',['priority'],{defaultField:'priority'}),{field:'priority',direction:'asc'});assert.throws(()=>parseSortOptions('priority:sideways',['priority'],{defaultField:'priority'}),/asc or desc/);});
