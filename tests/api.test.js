@@ -256,3 +256,12 @@ test('complaint CSV export returns safe headers without citizen names', async ()
   assert.match(csv, /reference,title,area,department,priority,status/);
   assert.equal(csv.includes('Ravi Kumar'), false);
 });
+
+test('complaint receipt returns a citizen-safe subset of fields', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/p1/receipt');
+  assert.equal(response.status, 200);
+  assert.equal(body.receipt.reference, 'CT-1001');
+  assert.equal(Object.hasOwn(body.receipt, 'citizen'), false);
+  const missing = await jsonRequest('/api/complaints/missing/receipt');
+  assert.equal(missing.response.status, 404);
+});

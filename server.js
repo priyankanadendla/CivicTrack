@@ -110,6 +110,13 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname.startsWith('/api/complaints/') && url.pathname.endsWith('/receipt') && req.method === 'GET') {
+      const id = decodeURIComponent(url.pathname.slice('/api/complaints/'.length, -'/receipt'.length));
+      const complaint = readData().complaints.find((item) => item.id === id);
+      if (!complaint) return sendJson(res, 404, { error: 'Complaint not found.' });
+      return sendJson(res, 200, { receipt: { reference: complaint.reference, title: complaint.title, area: complaint.area, department: complaint.department, priority: complaint.priority, status: complaint.status } });
+    }
+
   if (url.pathname === '/api/complaints/export.csv' && req.method === 'GET') {
       const records = readData().complaints;
       const columns = ['reference', 'title', 'area', 'department', 'priority', 'status'];
