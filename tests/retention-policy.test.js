@@ -1,0 +1,4 @@
+const test=require('node:test'),assert=require('node:assert/strict');const {evaluateRetention}=require('../lib/retention-policy');
+test('flags old closed record for purge review',()=>assert.equal(evaluateRetention({createdAt:'2024-01-01',status:'Resolved'},new Date('2026-01-01')).actionRequired,'archive-review'));
+test('does not archive open complaint',()=>assert.equal(evaluateRetention({createdAt:'2020-01-01',status:'Submitted'},new Date('2026-01-01')).eligibleForArchive,false));
+test('rejects inconsistent thresholds',()=>assert.throws(()=>evaluateRetention({createdAt:'2025-01-01'},new Date(),{archiveAfterDays:90,purgeAfterDays:30}),TypeError));
