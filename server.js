@@ -6,6 +6,8 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { generateReference } = require('./lib/reference');
 const { appendAuditEvent, readAuditEvents } = require('./lib/audit-log');
+const { queryComplaints } = require('./lib/complaint-query');
+const { paginate } = require('./lib/pagination');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -142,7 +144,27 @@ async function handleApi(req, res, url) {
   }
 
   if (req.method === 'GET' && !id) {
-    return sendJson(res, 200, data[collection]);
+    if (collection !== 'complaints' || [...url.searchParams].length === 0) {
+      return sendJson(res, 200, data[collection]);
+    }
+    try {
+      const rows = queryComplaints(data.complaints, {
+        search: url.searchParams.get('search') || '',
+        status: url.searchParams.get('status') || '',
+        priority: url.searchParams.get('priority') || '',
+        department: url.searchParams.get('department') || '',
+        area: url.searchParams.get('area') || '',
+        sortBy: url.searchParams.get('sortBy') || '',
+        direction: url.searchParams.get('direction') || 'asc',
+      });
+      const result = paginate(rows, {
+        page: url.searchParams.get('page') || 1,
+        pageSize: url.searchParams.get('pageSize') || 10,
+      });
+      return sendJson(res, 200, result);
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
   }
 
   if (!['POST', 'PUT', 'DELETE'].includes(req.method)) {
