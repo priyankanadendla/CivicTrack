@@ -4,6 +4,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { generateReference } = require('./lib/reference');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -170,7 +171,7 @@ async function handleApi(req, res, url) {
     if (req.method === 'POST') {
       const complaint = {
         id: randomUUID(),
-        reference: `CT-${Date.now().toString(36).toUpperCase()}`,
+        reference: generateReference(),
         title: input.title.trim(),
         description: typeof input.description === 'string' ? input.description.trim() : '',
         citizen: input.citizen.trim(),
