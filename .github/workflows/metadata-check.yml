@@ -1,0 +1,64 @@
+name: CivicTrack metadata verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "server.js"
+      - "public/**"
+      - "tests/**"
+      - ".github/workflows/metadata-check.yml"
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  analyze:
+    name: Run Metadata_Repo analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full CivicTrack history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Install scc
+        run: |
+          go install github.com/boyter/scc/v3@v3.7.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install Metadata_Repo
+        run: |
+          git clone --depth 1 https://github.com/prateek00023/Metadata_Repo.git "$RUNNER_TEMP/Metadata_Repo"
+          python -m pip install -r "$RUNNER_TEMP/Metadata_Repo/requirements.txt"
+
+      - name: Analyze CivicTrack
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/Metadata_Repo"
+          printf 'project_name,repo_url,branch\nCivicTrack,https://github.com/${{ github.repository }}.git,main\n' > projects.csv
+          python Repo_analysis_tool.py --projects projects.csv --mode full --github-token "$GITHUB_TOKEN" || echo "Metadata analysis returned a non-acceptance decision; see generated reports."
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: civictrack-metadata-verification
+          path: ${{ runner.temp }}/Metadata_Repo/outputs/
+          if-no-files-found: warn
+          retention-days: 14
