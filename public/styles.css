@@ -34,3 +34,10 @@
 .feedback-form h4{margin:8px 0 0}
 .tracking-error{padding:12px;border-radius:8px;background:#fff2f0;color:#a43b31}
 @media(max-width:650px){.tracking-form{grid-template-columns:1fr}.timeline li{flex-direction:column}}
+
+.report-panel{margin-top:18px}
+.report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.readiness-list{list-style:none;padding:0;margin:12px 0}
+.readiness-list li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e7eeeb;text-transform:capitalize}
+.readiness-list .ready{color:#16734f}
+.readiness-list .not-ready{color:#a43b31}
