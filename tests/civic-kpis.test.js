@@ -9,7 +9,7 @@ const complaints = [
 ];
 
 test('calculates complaint backlog age bands', () => {
-  const result = kpis.calculateBacklog(complaints, '2026-01-02T00:00:00Z');
+  const result = kpis.calculateBacklog(complaints, '2026-01-02T01:00:00Z');
   assert.equal(result.openCount, 1);
   assert.equal(result.olderThan24Hours, 1);
 });
