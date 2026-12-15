@@ -224,6 +224,7 @@ test('CSV import creates valid complaints in one batch', async () => {
 });
 
 test('CSV import rejects invalid rows without partially importing', async () => {
+  const before = await jsonRequest('/api/complaints');
   const csv = [
     'title,citizen,area,priority',
     'Valid complaint,Test Citizen,Ward 8,High',
@@ -237,9 +238,8 @@ test('CSV import rejects invalid rows without partially importing', async () => 
   assert.match(body.error, /no records were imported/i);
   assert.equal(body.validation.invalidCount, 1);
   const remaining = await jsonRequest('/api/complaints');
-  assert.equal(remaining.body.length, 3);
+  assert.equal(remaining.body.length, before.body.length);
 });
-
 test('CSV import enforces required headers and batch size', async () => {
   const missing = await jsonRequest('/api/complaints/import', {
     method: 'POST',
