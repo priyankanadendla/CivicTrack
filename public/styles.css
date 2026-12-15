@@ -4,3 +4,11 @@
 .pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:16px;margin-top:14px;border-top:1px solid #edf1f1;color:#75878a;font-size:12px}
 .pagination button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:600px){.pagination{align-items:flex-start;flex-direction:column}}
+
+
+/* Complaint register export controls */
+.register-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.register-heading h2{margin:0}
+.export-link{display:inline-flex;align-items:center;justify-content:center;padding:9px 13px;border:1px solid #cbd8d5;border-radius:8px;color:#176b57;text-decoration:none;font-weight:600;font-size:13px;background:#fff}
+.export-link:hover{background:#edf7f3;border-color:#8bb9aa}
+.export-link:focus-visible{outline:3px solid #8bb9aa;outline-offset:2px}
