@@ -152,3 +152,9 @@ test('dashboard status breakdown includes every supported status', async () => {
   assert.deepEqual(Object.keys(body.counts), ['Submitted', 'In Progress', 'Resolved', 'Rejected']);
   assert.equal(body.total, 3);
 });
+
+test('priority breakdown returns low medium and high counts', async () => {
+  const { response, body } = await jsonRequest('/api/dashboard/priority-breakdown');
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.counts, { Low: 1, Medium: 1, High: 1 });
+});
