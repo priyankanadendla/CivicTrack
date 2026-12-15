@@ -6,6 +6,9 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { complaintsToCsv } = require('./lib/csv-export');
 const { auditDataset } = require('./lib/data-integrity');
+const { parseCsv } = require('./lib/csv-import');
+const { validateBulkItems } = require('./lib/bulk-validation');
+const { validateComplaintInput } = require('./lib/complaint-validation');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -160,6 +163,72 @@ function searchComplaints(complaints, params) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/import' && req.method === 'POST') {
+    let payload;
+    try {
+      payload = await readRequestBody(req);
+    } catch (error) {
+      return sendJson(res, error.statusCode || 400, { error: error.message });
+    }
+
+    if (typeof payload.csv !== 'string' || !payload.csv.trim()) {
+      return sendJson(res, 400, { error: 'A non-empty csv field is required.' });
+    }
+
+    let rows;
+    try {
+      rows = parseCsv(payload.csv);
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+    if (!rows.length) return sendJson(res, 400, { error: 'The CSV must contain at least one complaint row.' });
+    const requiredHeaders = ['title', 'citizen', 'area'];
+    const headers = Object.keys(rows[0]);
+    const missingHeaders = requiredHeaders.filter((header) => !headers.includes(header));
+    if (missingHeaders.length) {
+      return sendJson(res, 400, { error: `Missing required CSV columns: ${missingHeaders.join(', ')}.` });
+    }
+
+    let validation;
+    try {
+      validation = validateBulkItems(rows, {
+        maxItems: 100,
+        validate: (row) => {
+          const result = validateComplaintInput(row);
+          return result.valid ? true : Object.values(result.errors);
+        },
+      });
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+    if (!validation.valid) {
+      return sendJson(res, 400, {
+        error: 'CSV contains invalid complaint rows; no records were imported.',
+        validation,
+      });
+    }
+
+    try {
+      const data = readData();
+      const importedAt = new Date().toISOString();
+      const complaints = rows.map((row) => {
+        const normalized = validateComplaintInput(row).value;
+        return {
+          id: randomUUID(),
+          reference: `CT-${randomUUID().slice(0, 8).toUpperCase()}`,
+          ...normalized,
+          createdAt: importedAt,
+          updatedAt: importedAt,
+        };
+      });
+      data.complaints.unshift(...complaints);
+      writeData(data);
+      return sendJson(res, 201, { imported: complaints.length, complaints });
+    } catch {
+      return sendJson(res, 500, { error: 'Unable to import complaint records.' });
+    }
+  }
+
   if (url.pathname === '/api/complaints/export.csv' && req.method === 'GET') {
     try {
       const csv = complaintsToCsv(readData().complaints);
