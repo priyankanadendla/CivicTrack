@@ -101,7 +101,7 @@ test('complaint can be created, updated and deleted', async () => {
   });
   assert.equal(created.response.status, 201);
   assert.ok(created.body.id);
-  assert.match(created.body.reference, /^CT-\\d{8}-[A-F0-9]{8}$/);
+  assert.match(created.body.reference, /^CT-\d{8}-[A-F0-9]{8}$/);
   assert.equal(created.body.status, 'Submitted');
 
   const updated = await jsonRequest(`/api/complaints/${created.body.id}`, {
@@ -160,7 +160,7 @@ test('department deletion is blocked while complaints use it', async () => {
 });
 
 test('complaint API supports combined filters and pagination metadata', async () => {
-  const result = await jsonRequest('/api/complaints?status=Submitted&page=1&pageSize=1&sortBy=reference');
+  const result = await jsonRequest('/api/complaints?status=Submitted&department=Sanitation%20Department&page=1&pageSize=1&sortBy=reference');
   assert.equal(result.response.status, 200);
   assert.equal(result.body.items.length, 1);
   assert.equal(result.body.totalItems, 1);
