@@ -171,7 +171,9 @@ function searchComplaints(complaints, params) {
 
 async function handleApi(req, res, url) {
   if (url.pathname.startsWith('/api/track/')) {
-    const reference = decodeURIComponent(url.pathname.slice('/api/track/'.length));
+    const trackParts = url.pathname.slice('/api/track/'.length).split('/');
+    const reference = decodeURIComponent(trackParts[0] || '');
+    const isFeedbackRoute = trackParts.length === 2 && trackParts[1] === 'feedback';
     const data = readData();
     const citizen = (url.searchParams.get('citizen') || '').trim();
     const complaint = data.complaints.find((item) =>
@@ -200,7 +202,7 @@ async function handleApi(req, res, url) {
       });
     }
 
-    if (req.method === 'POST' && url.pathname.endsWith('/feedback')) {
+    if (req.method === 'POST' && isFeedbackRoute) {
       if (complaint.status !== 'Resolved') return sendJson(res, 409, { error: 'Feedback is available after a complaint is resolved.' });
       data.feedback = Array.isArray(data.feedback) ? data.feedback : [];
       if (data.feedback.some((entry) => entry.complaintId === complaint.id)) {
