@@ -110,6 +110,12 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/data/export' && req.method === 'GET') {
+      const data = readData();
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="civictrack-export.json"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(JSON.stringify({ exportedAt: new Date().toISOString(), data }));
+    }
+
   if (url.pathname === '/api/health/ready' && req.method === 'GET') {
       try {
         const data = readData();
