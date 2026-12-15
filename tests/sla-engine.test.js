@@ -9,7 +9,7 @@ test('evaluates acknowledgement and resolution targets for high priority work', 
   }, { now: '2026-01-01T01:00:00Z' });
   assert.equal(result.acknowledgement.breached, true);
   assert.equal(result.resolution.breached, false);
-  assert.equal(result.stage, 'awaiting-acknowledgement');
+  assert.equal(result.stage, 'acknowledgement-overdue');
 });
 
 test('subtracts approved SLA pause intervals', () => {
@@ -40,5 +40,5 @@ test('summarizes SLA status by priority', () => {
 
 test('rejects missing or invalid SLA inputs', () => {
   assert.throws(() => sla.evaluateSla({ priority: 'Urgent', createdAt: '2026-01-01' }), /No SLA target/);
-  assert.throws(() => sla.elapsedMinutes(new Date(), new Date(), []), undefined);
+  assert.throws(() => sla.evaluateSla({ priority: 'High', createdAt: 'not-a-date' }), /valid timestamp/);
 });
