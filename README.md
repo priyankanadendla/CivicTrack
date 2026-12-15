@@ -22,6 +22,8 @@ No third-party npm packages are required. The application stores demo records in
 - Frontend: http://localhost:4200
 - Health check: http://localhost:4200/api/health
 - Analytics: http://localhost:4200/api/analytics/overview
+- CSV export: http://localhost:4200/api/complaints/export.csv
+- Data integrity audit: http://localhost:4200/api/data/integrity
 - Complaint search: http://localhost:4200/api/complaints/search?q=street&status=In%20Progress&page=1&pageSize=10
 
 Stop the server with `Ctrl + C`.
@@ -34,6 +36,8 @@ Stop the server with `Ctrl + C`.
 - JSON file persistence through a local API
 - Complaint search API with validated filters, allowlisted sorting and pagination
 - Analytics API with status, priority and department breakdowns
+- Downloadable CSV export with spreadsheet-formula neutralization
+- Live dataset-integrity audit endpoint for duplicate IDs/references and invalid relationships
 - Baseline browser security headers and static-path traversal protection
 - Responsive browser interface
 
