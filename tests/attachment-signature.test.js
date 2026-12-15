@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {matchesDeclaredMime}=require('../lib/attachment-signature');
+test('recognizes PNG, JPEG and PDF signatures',()=>{assert.equal(matchesDeclaredMime(Buffer.from([137,80,78,71,13,10,26,10]),'image/png'),true);assert.equal(matchesDeclaredMime(Buffer.from([255,216,255,0]),'image/jpeg'),true);assert.equal(matchesDeclaredMime(Buffer.from('%PDF-1.7'),'application/pdf'),true);});
+test('rejects mismatches, unsupported types and non-buffers',()=>{assert.equal(matchesDeclaredMime(Buffer.from('%PDF-1.7'),'image/png'),false);assert.equal(matchesDeclaredMime(Buffer.from('hello'),'text/plain'),false);assert.throws(()=>matchesDeclaredMime('x','image/png'),/Buffer/);});
