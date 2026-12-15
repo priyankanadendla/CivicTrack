@@ -183,3 +183,13 @@ test('complaint filters combine status and priority', async () => {
   const invalid = await jsonRequest('/api/complaints/filter?status=Unknown');
   assert.equal(invalid.response.status, 400);
 });
+
+test('complaint pagination returns stable metadata and validates bounds', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/page?page=2&limit=2');
+  assert.equal(response.status, 200);
+  assert.equal(body.page, 2);
+  assert.equal(body.total, 3);
+  assert.equal(body.complaints.length, 1);
+  const invalid = await jsonRequest('/api/complaints/page?page=0&limit=500');
+  assert.equal(invalid.response.status, 400);
+});

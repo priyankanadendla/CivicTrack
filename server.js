@@ -110,6 +110,14 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/page' && req.method === 'GET') {
+      const page = Number(url.searchParams.get('page') || 1);
+      const limit = Number(url.searchParams.get('limit') || 10);
+      if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) return sendJson(res, 400, { error: 'Page must be positive and limit must be between 1 and 100.' });
+      const records = readData().complaints;
+      return sendJson(res, 200, { page, limit, total: records.length, pages: Math.ceil(records.length / limit), complaints: records.slice((page - 1) * limit, page * limit) });
+    }
+
   if (url.pathname === '/api/complaints/filter' && req.method === 'GET') {
       const params = url.searchParams;
       const allowed = { status: ['Submitted', 'In Progress', 'Resolved', 'Rejected'], priority: ['Low', 'Medium', 'High'] };
