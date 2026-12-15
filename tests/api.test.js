@@ -158,3 +158,19 @@ test('department deletion is blocked while complaints use it', async () => {
   const response = await jsonRequest('/api/departments/d1', { method: 'DELETE' });
   assert.equal(response.response.status, 409);
 });
+
+test('complaint API supports combined filters and pagination metadata', async () => {
+  const result = await jsonRequest('/api/complaints?status=Submitted&page=1&pageSize=1&sortBy=reference');
+  assert.equal(result.response.status, 200);
+  assert.equal(result.body.items.length, 1);
+  assert.equal(result.body.totalItems, 1);
+  assert.equal(result.body.page, 1);
+  assert.equal(result.body.pageSize, 1);
+});
+
+test('complaint API rejects invalid sort and pagination parameters', async () => {
+  const sort = await jsonRequest('/api/complaints?sortBy=secret');
+  assert.equal(sort.response.status, 400);
+  const page = await jsonRequest('/api/complaints?page=0');
+  assert.equal(page.response.status, 400);
+});
