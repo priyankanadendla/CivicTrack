@@ -110,6 +110,13 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/recent' && req.method === 'GET') {
+      const limit = Number(url.searchParams.get('limit') || 5);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) return sendJson(res, 400, { error: 'Limit must be between 1 and 50.' });
+      const complaints = readData().complaints.slice(0, limit);
+      return sendJson(res, 200, { complaints, count: complaints.length });
+    }
+
   if (url.pathname === '/api/complaints/sort' && req.method === 'GET') {
       const field = url.searchParams.get('by') || 'reference';
       const direction = url.searchParams.get('direction') || 'asc';

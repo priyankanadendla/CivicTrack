@@ -201,3 +201,11 @@ test('complaint sorting only accepts allowlisted fields', async () => {
   const invalid = await jsonRequest('/api/complaints/sort?by=__proto__');
   assert.equal(invalid.response.status, 400);
 });
+
+test('recent complaints feed enforces a bounded limit', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/recent?limit=2');
+  assert.equal(response.status, 200);
+  assert.equal(body.count, 2);
+  const invalid = await jsonRequest('/api/complaints/recent?limit=1000');
+  assert.equal(invalid.response.status, 400);
+});
