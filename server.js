@@ -15,6 +15,13 @@ const DATA_FILE = process.env.CIVICTRACK_DATA_FILE || path.join(ROOT, 'data.json
 const AUDIT_FILE = process.env.CIVICTRACK_AUDIT_FILE || path.join(path.dirname(DATA_FILE), 'audit-log.jsonl');
 const PORT = Number(process.env.PORT) || 4200;
 const MAX_BODY_BYTES = 1024 * 1024;
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy': "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'",
+};
 const STATUSES = new Set(['Submitted', 'In Progress', 'Resolved', 'Rejected']);
 const PRIORITIES = new Set(['Low', 'Medium', 'High']);
 const MIME_TYPES = {
@@ -60,7 +67,7 @@ function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
+    ...SECURITY_HEADERS,
   });
   res.end(JSON.stringify(payload));
 }
@@ -269,7 +276,7 @@ function createServer() {
     }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') {
-      res.writeHead(405, { Allow: 'GET, HEAD' });
+      res.writeHead(405, { Allow: 'GET, HEAD', ...SECURITY_HEADERS });
       return res.end('Method not allowed');
     }
 
@@ -287,7 +294,7 @@ function createServer() {
       }
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[path.extname(filePath)] || 'application/octet-stream',
-        'X-Content-Type-Options': 'nosniff',
+        ...SECURITY_HEADERS,
       });
       res.end(req.method === 'HEAD' ? undefined : content);
     });
