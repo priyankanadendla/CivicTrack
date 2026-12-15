@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {summarizeBulkResults}=require('../lib/bulk-results');
+test('summarizes successes, failures, skips and error codes',()=>assert.deepEqual(summarizeBulkResults([{status:'success'},{status:'failed',code:'INVALID'},{status:'skipped'}]),{total:3,succeeded:1,failed:1,skipped:1,errors:[{index:1,code:'INVALID'}],successRate:33.33}));
+test('handles empty results and rejects unknown statuses',()=>{assert.equal(summarizeBulkResults([]).successRate,0);assert.throws(()=>summarizeBulkResults([{status:'pending'}]),/unsupported status/);});
