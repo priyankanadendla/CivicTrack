@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {encodeCursor,decodeCursor,paginateAfter}=require('../lib/cursor-pagination');
+test('encodes cursors and pages after the last item',()=>{const items=[{id:1},{id:2},{id:3}];const p=paginateAfter(items,{limit:2});assert.deepEqual(p.items,items.slice(0,2));assert.equal(decodeCursor(p.nextCursor),2);assert.deepEqual(paginateAfter(items,{after:p.nextCursor,limit:2}).items,[{id:3}]);});
+test('rejects invalid limits and unknown cursors',()=>{assert.throws(()=>paginateAfter([],{limit:0}),/1 to 100/);assert.throws(()=>decodeCursor('not valid!'),/base64url/);});
