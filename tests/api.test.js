@@ -295,7 +295,21 @@ test('feedback is rejected for unresolved complaints and invalid ratings', async
     body: JSON.stringify({ rating: 5 }),
   });
   assert.equal(unresolved.response.status, 409);
-  const invalid = await jsonRequest('/api/track/CT-1003/feedback?citizen=Sana%20Ali', {
+  const created = await jsonRequest('/api/complaints', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Test resolved issue', citizen: 'Feedback Tester', area: 'Ward 9' }),
+  });
+  const complaintId = created.body.id;
+  await jsonRequest(`/api/complaints/${complaintId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status: 'In Progress' }),
+  });
+  const resolved = await jsonRequest(`/api/complaints/${complaintId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status: 'Resolved' }),
+  });
+  assert.equal(resolved.response.status, 200);
+  const invalid = await jsonRequest(`/api/track/${created.body.reference}/feedback?citizen=Feedback%20Tester`, {
     method: 'POST',
     body: JSON.stringify({ rating: 8 }),
   });
