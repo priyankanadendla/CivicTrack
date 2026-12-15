@@ -100,6 +100,7 @@ test('complaint can be created, updated and deleted', async () => {
   });
   assert.equal(created.response.status, 201);
   assert.ok(created.body.id);
+  assert.match(created.body.reference, /^CT-\d{8}-[A-F0-9]{8}$/);
   assert.equal(created.body.status, 'Submitted');
 
   const updated = await jsonRequest(`/api/complaints/${created.body.id}`, {
