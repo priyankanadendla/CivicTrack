@@ -110,6 +110,15 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/sort' && req.method === 'GET') {
+      const field = url.searchParams.get('by') || 'reference';
+      const direction = url.searchParams.get('direction') || 'asc';
+      const allowed = new Set(['reference', 'title', 'citizen', 'area', 'department', 'priority', 'status']);
+      if (!allowed.has(field) || !['asc', 'desc'].includes(direction)) return sendJson(res, 400, { error: 'Unsupported sort field or direction.' });
+      const complaints = readData().complaints.slice().sort((a, b) => String(a[field] || '').localeCompare(String(b[field] || ''), undefined, { numeric: true }) * (direction === 'asc' ? 1 : -1));
+      return sendJson(res, 200, { field, direction, complaints });
+    }
+
   if (url.pathname === '/api/complaints/page' && req.method === 'GET') {
       const page = Number(url.searchParams.get('page') || 1);
       const limit = Number(url.searchParams.get('limit') || 10);
