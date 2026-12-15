@@ -110,6 +110,13 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/search' && req.method === 'GET') {
+      const query = (url.searchParams.get('q') || '').trim().toLowerCase();
+      if (!query) return sendJson(res, 400, { error: 'A non-empty search query is required.' });
+      const complaints = readData().complaints.filter((item) => ['reference', 'title', 'description', 'citizen', 'area', 'department'].some((field) => String(item[field] || '').toLowerCase().includes(query)));
+      return sendJson(res, 200, { query, total: complaints.length, complaints });
+    }
+
   if (url.pathname === '/api/dashboard/department-workload' && req.method === 'GET') {
       const data = readData();
       const departments = data.departments.map((department) => {
