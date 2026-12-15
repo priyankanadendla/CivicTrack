@@ -12,3 +12,7 @@
 .export-link{display:inline-flex;align-items:center;justify-content:center;padding:9px 13px;border:1px solid #cbd8d5;border-radius:8px;color:#176b57;text-decoration:none;font-weight:600;font-size:13px;background:#fff}
 .export-link:hover{background:#edf7f3;border-color:#8bb9aa}
 .export-link:focus-visible{outline:3px solid #8bb9aa;outline-offset:2px}
+
+.import-link{display:inline-flex;align-items:center;justify-content:center;padding:9px 13px;border:1px solid #cbd8d5;border-radius:8px;color:#176b57;text-decoration:none;font-weight:600;font-size:13px;background:#fff;cursor:pointer}
+.import-link:hover{background:#edf7f3;border-color:#8bb9aa}
+.import-link:focus-within{outline:3px solid #8bb9aa;outline-offset:2px}
