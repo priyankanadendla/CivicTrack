@@ -110,6 +110,15 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/filter' && req.method === 'GET') {
+      const params = url.searchParams;
+      const allowed = { status: ['Submitted', 'In Progress', 'Resolved', 'Rejected'], priority: ['Low', 'Medium', 'High'] };
+      for (const key of Object.keys(allowed)) if (params.has(key) && !allowed[key].includes(params.get(key))) return sendJson(res, 400, { error: 'Unsupported ' + key + ' filter.' });
+      let complaints = readData().complaints;
+      for (const key of ['status', 'priority', 'department', 'area']) if (params.has(key)) complaints = complaints.filter((item) => String(item[key] || '').toLowerCase() === params.get(key).trim().toLowerCase());
+      return sendJson(res, 200, { total: complaints.length, complaints });
+    }
+
   if (url.pathname === '/api/complaints/search' && req.method === 'GET') {
       const query = (url.searchParams.get('q') || '').trim().toLowerCase();
       if (!query) return sendJson(res, 400, { error: 'A non-empty search query is required.' });
