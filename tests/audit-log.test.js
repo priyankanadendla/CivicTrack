@@ -1,0 +1,5 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const {createAuditEvent,appendAuditEvent,readAuditEvents}=require('../lib/audit-log');
+test('validates audit events',()=>{assert.equal(createAuditEvent({complaintId:'p1',action:'created'}).complaintId,'p1');assert.throws(()=>createAuditEvent({complaintId:'p1',action:'bad'}),RangeError);});
+test('appends and filters JSONL events',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'civic-audit-'));const file=path.join(dir,'events.jsonl');try{appendAuditEvent(file,{complaintId:'p1',action:'created'});appendAuditEvent(file,{complaintId:'p2',action:'updated'});assert.equal(readAuditEvents(file).length,2);assert.equal(readAuditEvents(file,'p1').length,1);}finally{fs.rmSync(dir,{recursive:true,force:true});}});
+test('missing log returns an empty list',()=>assert.deepEqual(readAuditEvents(path.join(os.tmpdir(),'missing-civictrack-log')),[]));
