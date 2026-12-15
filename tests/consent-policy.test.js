@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {evaluateConsent}=require('../lib/consent-policy');
+test('allows only explicitly granted purposes',()=>{assert.equal(evaluateConsent({'case-updates':true},'case-updates').allowed,true);assert.equal(evaluateConsent({'case-updates':true},'service-surveys').allowed,false);});
+test('respects withdrawal and optional purposes',()=>{assert.equal(evaluateConsent({'service-surveys':false},'service-surveys').reason,'consent-withdrawn');assert.equal(evaluateConsent({},'public-announcements',{required:false}).allowed,true);});
