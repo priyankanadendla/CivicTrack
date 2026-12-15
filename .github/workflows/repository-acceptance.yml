@@ -6,7 +6,11 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/repository-acceptance.yml"\n      - "lib/**"\n      - "server.js"\n      - "public/**"\n      - "tests/**"
+      - ".github/workflows/repository-acceptance.yml"
+      - "lib/**"
+      - "server.js"
+      - "public/**"
+      - "tests/**"
 
 permissions:
   contents: read
@@ -49,7 +53,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd "$RUNNER_TEMP/Metadata_Repo"
-          printf 'project_name,repo_url,branch\nCivicTrack,https://github.com/${{ github.repository }}.git,main\n' > projects.csv
+          printf 'project_name,repo_url,branch
+CivicTrack,https://github.com/${{ github.repository }}.git,main
+' > projects.csv
           python Repo_analysis_tool.py --projects projects.csv --mode full --github-token "$GITHUB_TOKEN"
 
       - name: Upload acceptance reports
