@@ -28,6 +28,11 @@ No third-party npm packages are required. The application stores demo records in
 - Citizen tracking: http://localhost:4200/api/track/CT-1001?citizen=Demo%20Citizen
 - Feedback analytics: http://localhost:4200/api/analytics/feedback
 - Operations queue: http://localhost:4200/api/operations/queue
+- Department workload: http://localhost:4200/api/departments/workload
+- Versioned backup download: http://localhost:4200/api/data/backup
+- Audit-chain verification: http://localhost:4200/api/audit/verify
+- System readiness: http://localhost:4200/api/operations/readiness
+- Anonymized report: http://localhost:4200/api/reports/anonymized
 - Complaint search: http://localhost:4200/api/complaints/search?q=street&status=In%20Progress&page=1&pageSize=10
 
 Stop the server with `Ctrl + C`.
@@ -47,6 +52,11 @@ Stop the server with `Ctrl + C`.
 - Citizen-facing complaint tracking with reference/name verification and privacy-limited responses
 - Resolution feedback with one submission per complaint and aggregate satisfaction metrics
 - SLA-aware operations queue with priority ordering
+- Department capacity and workload reporting
+- Versioned JSON backup downloads
+- Tamper-evident SHA-256 audit chain for complaint create/update/delete and feedback/import events
+- Dataset, audit and service readiness checks
+- Privacy-limited anonymized complaint reports
 - Status transition validation and timestamped complaint history
 - Responsive browser interface
 
