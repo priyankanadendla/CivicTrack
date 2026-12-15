@@ -1,0 +1,115 @@
+openapi: 3.0.3
+info:
+  title: CivicTrack API
+  version: 1.2.0
+  description: API for the local CivicTrack public issue and complaint management demo.
+servers:
+  - url: http://localhost:4200
+paths:
+  /api/health:
+    get:
+      summary: Check service health
+      responses:
+        '200':
+          description: Service is healthy
+  /api/data:
+    get:
+      summary: Get all application data
+      responses:
+        '200':
+          description: Complaints and departments
+  /api/complaints:
+    get:
+      summary: List complaints
+      description: Without query parameters returns the legacy array response. With any query parameter returns a paginated response.
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, enum: [Submitted, In Progress, Resolved, Rejected] }
+        - in: query
+          name: priority
+          schema: { type: string, enum: [Low, Medium, High] }
+        - in: query
+          name: department
+          schema: { type: string }
+        - in: query
+          name: area
+          schema: { type: string }
+        - in: query
+          name: sortBy
+          schema: { type: string, enum: [createdAt, title, priority, status, area, reference] }
+        - in: query
+          name: direction
+          schema: { type: string, enum: [asc, desc], default: asc }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+      responses:
+        '200': { description: Complaint list or paginated complaint result }
+        '400': { description: Invalid query parameters }
+    post:
+      summary: Create a complaint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, citizen, area]
+              properties:
+                title: { type: string, maxLength: 160 }
+                description: { type: string, maxLength: 4000 }
+                citizen: { type: string, maxLength: 160 }
+                area: { type: string, maxLength: 160 }
+                department: { type: string, maxLength: 120 }
+                priority: { type: string, enum: [Low, Medium, High] }
+      responses:
+        '201': { description: Complaint created }
+        '400': { description: Invalid complaint data }
+  /api/complaints/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    put:
+      summary: Update a complaint
+      responses:
+        '200': { description: Complaint updated }
+        '404': { description: Complaint not found }
+    delete:
+      summary: Delete a complaint
+      responses:
+        '200': { description: Complaint deleted }
+        '404': { description: Complaint not found }
+  /api/complaints/{id}/history:
+    get:
+      summary: Get complaint audit history
+      responses:
+        '200': { description: Audit events in chronological append order }
+  /api/departments:
+    get:
+      summary: List departments
+      responses:
+        '200': { description: Department list }
+    post:
+      summary: Create a department
+      responses:
+        '201': { description: Department created }
+        '409': { description: Duplicate department name }
+  /api/departments/{id}:
+    put:
+      summary: Update a department
+      responses:
+        '200': { description: Department updated }
+    delete:
+      summary: Delete a department
+      responses:
+        '200': { description: Department deleted }
+        '409': { description: Department is still assigned to complaints }
