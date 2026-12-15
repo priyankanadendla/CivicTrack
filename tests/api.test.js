@@ -247,3 +247,12 @@ test('public statistics exposes aggregates without citizen personal names', asyn
   assert.deepEqual(Object.keys(body), ['totalComplaints', 'byStatus', 'generatedAt']);
   assert.equal(JSON.stringify(body).includes('Ravi Kumar'), false);
 });
+
+test('complaint CSV export returns safe headers without citizen names', async () => {
+  const response = await fetch(`${baseUrl}/api/complaints/export.csv`);
+  const csv = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/csv/);
+  assert.match(csv, /reference,title,area,department,priority,status/);
+  assert.equal(csv.includes('Ravi Kumar'), false);
+});
