@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {createAttachmentStorageKey}=require('../lib/attachment-key');
+test('creates a scoped storage key using only the extension',()=>assert.equal(createAttachmentStorageKey({complaintId:'CT-1001',originalName:'../../private/photo.PNG',uuid:'12345678-abcd'}),'complaints/CT-1001/12345678-abcd.png'));
+test('rejects unsafe identifiers and missing filenames',()=>{assert.throws(()=>createAttachmentStorageKey({complaintId:'../etc',originalName:'x.pdf'}),/safe identifier/);assert.throws(()=>createAttachmentStorageKey({complaintId:'CT-1',originalName:''}),/required/);});
