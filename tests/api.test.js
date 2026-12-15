@@ -193,3 +193,11 @@ test('complaint pagination returns stable metadata and validates bounds', async 
   const invalid = await jsonRequest('/api/complaints/page?page=0&limit=500');
   assert.equal(invalid.response.status, 400);
 });
+
+test('complaint sorting only accepts allowlisted fields', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/sort?by=title&direction=asc');
+  assert.equal(response.status, 200);
+  assert.equal(body.complaints[0].title, 'Garbage not collected');
+  const invalid = await jsonRequest('/api/complaints/sort?by=__proto__');
+  assert.equal(invalid.response.status, 400);
+});
