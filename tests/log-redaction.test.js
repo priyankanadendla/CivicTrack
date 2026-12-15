@@ -1,0 +1,4 @@
+const test=require('node:test'),assert=require('node:assert/strict');const {redactText,redactObject}=require('../lib/log-redaction');
+test('masks email and phone',()=>{const s=redactText('mail a.person@example.com phone +1 202-555-0182');assert.ok(!s.includes('a.person@example.com'));assert.ok(!s.includes('202-555-0182'));});
+test('redacts nested strings but preserves numeric values',()=>{const x=redactObject({profile:{email:'x@y.com'},count:4});assert.equal(x.profile.email,'[REDACTED_EMAIL]');assert.equal(x.count,4);});
+test('rejects non-string input',()=>assert.throws(()=>redactText(7),TypeError));
