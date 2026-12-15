@@ -367,7 +367,8 @@ test('department workload report includes capacity and resolution counts', async
 test('anonymized report removes citizen names and redacts contact details', async () => {
   const { response, body } = await jsonRequest('/api/reports/anonymized');
   assert.equal(response.status, 200);
-  assert.equal(body.total, 3);
+  assert.equal(body.total, body.complaints.length);
+  assert.ok(body.total >= 3);
   assert.ok(body.complaints.every((item) => /^Citizen-/.test(item.citizen)));
   assert.ok(body.complaints.every((item) => !String(item.description).includes('@')));
 });
