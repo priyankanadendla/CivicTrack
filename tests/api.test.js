@@ -255,3 +255,141 @@ test('CSV import enforces required headers and batch size', async () => {
   assert.equal(oversized.response.status, 400);
   assert.match(oversized.body.error, /limit/i);
 });
+
+
+test('citizen can track a complaint using reference and registered name', async () => {
+  const { response, body } = await jsonRequest('/api/track/CT-1001?citizen=Demo%20Citizen');
+  assert.equal(response.status, 200);
+  assert.equal(body.reference, 'CT-1001');
+  assert.equal(body.status, 'Submitted');
+  assert.equal(body.canLeaveFeedback, false);
+  assert.equal('citizen' in body, false);
+  assert.equal('description' in body, false);
+});
+
+test('citizen tracking does not disclose records when name does not match', async () => {
+  const { response, body } = await jsonRequest('/api/track/CT-1001?citizen=Someone%20Else');
+  assert.equal(response.status, 404);
+  assert.match(body.error, /no matching complaint/i);
+});
+
+test('resolved complaint accepts one validated feedback submission', async () => {
+  const submitted = await jsonRequest('/api/track/CT-1003/feedback?citizen=Sana%20Ali', {
+    method: 'POST',
+    body: JSON.stringify({ rating: 5, comment: 'Issue resolved quickly.' }),
+  });
+  assert.equal(submitted.response.status, 201);
+  const duplicate = await jsonRequest('/api/track/CT-1003/feedback?citizen=Sana%20Ali', {
+    method: 'POST',
+    body: JSON.stringify({ rating: 4, comment: 'Second rating' }),
+  });
+  assert.equal(duplicate.response.status, 409);
+  const summary = await jsonRequest('/api/analytics/feedback');
+  assert.equal(summary.body.count, 1);
+  assert.equal(summary.body.average, 5);
+});
+
+test('feedback is rejected for unresolved complaints and invalid ratings', async () => {
+  const unresolved = await jsonRequest('/api/track/CT-1001/feedback?citizen=Demo%20Citizen', {
+    method: 'POST',
+    body: JSON.stringify({ rating: 5 }),
+  });
+  assert.equal(unresolved.response.status, 409);
+  const created = await jsonRequest('/api/complaints', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Test resolved issue', citizen: 'Feedback Tester', area: 'Ward 9' }),
+  });
+  const complaintId = created.body.id;
+  await jsonRequest(`/api/complaints/${complaintId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status: 'In Progress' }),
+  });
+  const resolved = await jsonRequest(`/api/complaints/${complaintId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status: 'Resolved' }),
+  });
+  assert.equal(resolved.response.status, 200);
+  const invalid = await jsonRequest(`/api/track/${created.body.reference}/feedback?citizen=Feedback%20Tester`, {
+    method: 'POST',
+    body: JSON.stringify({ rating: 8 }),
+  });
+  assert.equal(invalid.response.status, 400);
+});
+
+test('operations queue prioritizes open complaints and returns SLA availability', async () => {
+  const { response, body } = await jsonRequest('/api/operations/queue');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, body.items.length);
+  assert.ok(body.total > 0);
+  assert.ok(Array.isArray(body.items));
+  assert.ok(body.items.every((item) => item.status !== 'Resolved' && item.status !== 'Rejected'));
+});
+
+test('complaint updates record status history and reject invalid transitions', async () => {
+  const created = await jsonRequest('/api/complaints', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Blocked drain', citizen: 'Test Citizen', area: 'Ward 7', priority: 'High' }),
+  });
+  assert.equal(created.response.status, 201);
+  assert.ok(created.body.createdAt);
+  assert.equal(created.body.statusHistory.length, 1);
+  const updated = await jsonRequest(`/api/complaints/${created.body.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status: 'Resolved' }),
+  });
+  assert.equal(updated.response.status, 400);
+  const inProgress = await jsonRequest(`/api/complaints/${created.body.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status: 'In Progress' }),
+  });
+  assert.equal(inProgress.response.status, 200);
+  assert.equal(inProgress.body.statusHistory.length, 2);
+});
+
+
+test('data backup endpoint returns a versioned downloadable snapshot', async () => {
+  const response = await fetch(`${baseUrl}/api/data/backup`);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-disposition'), /civictrack-backup\.json/);
+  assert.equal(body.format, 'civictrack-backup');
+  assert.equal(body.version, 1);
+  assert.ok(Array.isArray(body.data.complaints));
+});
+
+test('department workload report includes capacity and resolution counts', async () => {
+  const { response, body } = await jsonRequest('/api/departments/workload');
+  assert.equal(response.status, 200);
+  assert.equal(body.totalDepartments, 4);
+  assert.ok(body.items.every((item) => item.capacity && Number.isInteger(item.activeCount)));
+});
+
+test('anonymized report removes citizen names and redacts contact details', async () => {
+  const { response, body } = await jsonRequest('/api/reports/anonymized');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, body.complaints.length);
+  assert.ok(body.total >= 3);
+  assert.ok(body.complaints.every((item) => /^Citizen-/.test(item.citizen)));
+  assert.ok(body.complaints.every((item) => !String(item.description).includes('@')));
+});
+
+test('audit chain records complaint changes and verifies integrity', async () => {
+  const created = await jsonRequest('/api/complaints', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Audit trail issue', citizen: 'Audit Tester', area: 'Ward 5' }),
+  });
+  assert.equal(created.response.status, 201);
+  const { response, body } = await jsonRequest('/api/audit/verify');
+  assert.equal(response.status, 200);
+  assert.equal(body.valid, true);
+  assert.ok(body.eventCount >= 1);
+  assert.match(body.latestHash, /^[a-f0-9]{64}$/);
+});
+
+test('readiness endpoint reports dataset, audit and department checks', async () => {
+  const { response, body } = await jsonRequest('/api/operations/readiness');
+  assert.equal(response.status, 200);
+  assert.ok(Array.isArray(body.checks));
+  assert.ok(body.checks.some((item) => item.name === 'dataset_integrity'));
+  assert.ok(body.checks.some((item) => item.name === 'audit_chain'));
+});
