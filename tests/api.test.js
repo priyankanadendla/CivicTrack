@@ -137,3 +137,11 @@ test('unknown API routes return 404', async () => {
   assert.equal(response.status, 404);
   assert.match(body.error, /not found/i);
 });
+
+test('dashboard summary reports live complaint totals', async () => {
+  const { response, body } = await jsonRequest('/api/dashboard/summary');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 3);
+  assert.equal(body.resolved, 1);
+  assert.equal(body.resolutionRate, 33);
+});
