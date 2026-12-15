@@ -110,6 +110,15 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/dashboard/department-workload' && req.method === 'GET') {
+      const data = readData();
+      const departments = data.departments.map((department) => {
+        const assigned = data.complaints.filter((item) => item.department === department.name);
+        return { id: department.id, name: department.name, total: assigned.length, open: assigned.filter((item) => !['Resolved', 'Rejected'].includes(item.status)).length };
+      });
+      return sendJson(res, 200, { departments });
+    }
+
   if (url.pathname === '/api/dashboard/priority-breakdown' && req.method === 'GET') {
       const records = readData().complaints;
       const counts = Object.fromEntries(['Low', 'Medium', 'High'].map((priority) => [priority, records.filter((item) => item.priority === priority).length]));

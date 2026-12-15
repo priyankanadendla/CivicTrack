@@ -158,3 +158,10 @@ test('priority breakdown returns low medium and high counts', async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(body.counts, { Low: 1, Medium: 1, High: 1 });
 });
+
+test('department workload includes every department and open counts', async () => {
+  const { response, body } = await jsonRequest('/api/dashboard/department-workload');
+  assert.equal(response.status, 200);
+  assert.equal(body.departments.length, 4);
+  assert.ok(body.departments.some((item) => item.name === 'Sanitation Department' && item.total === 1 && item.open === 1));
+});
