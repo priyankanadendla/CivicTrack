@@ -4,6 +4,8 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { complaintsToCsv } = require('./lib/csv-export');
+const { auditDataset } = require('./lib/data-integrity');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -158,6 +160,29 @@ function searchComplaints(complaints, params) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/complaints/export.csv' && req.method === 'GET') {
+    try {
+      const csv = complaintsToCsv(readData().complaints);
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="civictrack-complaints.csv"',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(csv);
+    } catch {
+      return sendJson(res, 500, { error: 'Unable to export complaints.' });
+    }
+  }
+
+  if (url.pathname === '/api/data/integrity' && req.method === 'GET') {
+    try {
+      return sendJson(res, 200, auditDataset(readData()));
+    } catch {
+      return sendJson(res, 500, { error: 'Unable to audit application data.' });
+    }
+  }
+
   if (url.pathname === '/api/analytics/overview' && req.method === 'GET') {
     try { return sendJson(res, 200, getComplaintAnalytics(readData())); }
     catch { return sendJson(res, 500, { error: 'Unable to calculate complaint analytics.' }); }
