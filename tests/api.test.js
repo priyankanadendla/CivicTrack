@@ -209,3 +209,11 @@ test('recent complaints feed enforces a bounded limit', async () => {
   const invalid = await jsonRequest('/api/complaints/recent?limit=1000');
   assert.equal(invalid.response.status, 400);
 });
+
+test('public complaint reference lookup returns a matching record', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/reference/CT-1002');
+  assert.equal(response.status, 200);
+  assert.equal(body.complaint.title, 'Streetlight not working');
+  const missing = await jsonRequest('/api/complaints/reference/CT-9999');
+  assert.equal(missing.response.status, 404);
+});
