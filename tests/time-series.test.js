@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {buildDailySeries}=require('../lib/time-series');
+test('fills missing UTC dates with zero values',()=>assert.deepEqual(buildDailySeries([{createdAt:'2026-12-01T10:00:00Z'},{createdAt:'2026-12-03T10:00:00Z'}],{from:'2026-12-01',to:'2026-12-03'}),[{date:'2026-12-01',value:1},{date:'2026-12-02',value:0},{date:'2026-12-03',value:1}]));
+test('rejects invalid and oversized ranges',()=>{assert.throws(()=>buildDailySeries([],{from:'bad',to:'2026-12-01'}),/valid date range/);assert.throws(()=>buildDailySeries([],{from:'2025-01-01',to:'2026-12-31'}),/366 days/);});
