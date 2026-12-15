@@ -56,6 +56,9 @@ test('health endpoint reports service status', async () => {
   const { response, body } = await jsonRequest('/api/health');
   assert.equal(response.status, 200);
   assert.equal(body.status, 'ok');
+  assert.equal(response.headers.get('x-frame-options'), 'DENY');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(response.headers.get('content-security-policy'), /default-src 'self'/);
 });
 
 test('data endpoint returns seeded complaints and departments', async () => {
@@ -173,4 +176,12 @@ test('complaint API rejects invalid sort and pagination parameters', async () =>
   assert.equal(sort.response.status, 400);
   const page = await jsonRequest('/api/complaints?page=0');
   assert.equal(page.response.status, 400);
+});
+
+test('static application responses include browser security headers', async () => {
+  const response = await fetch(baseUrl);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-frame-options'), 'DENY');
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 });
