@@ -110,6 +110,13 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/dashboard/summary' && req.method === 'GET') {
+      const records = readData().complaints;
+      const total = records.length;
+      const resolved = records.filter((item) => item.status === 'Resolved').length;
+      return sendJson(res, 200, { total, submitted: records.filter((item) => item.status === 'Submitted').length, inProgress: records.filter((item) => item.status === 'In Progress').length, resolved, rejected: records.filter((item) => item.status === 'Rejected').length, resolutionRate: total ? Math.round((resolved / total) * 100) : 0 });
+    }
+
   if (url.pathname === '/api/health' && req.method === 'GET') {
     return sendJson(res, 200, { status: 'ok', app: 'CivicTrack' });
   }
