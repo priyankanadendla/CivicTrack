@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {isWithinQuietHours}=require('../lib/quiet-hours');
+test('handles quiet hours crossing midnight',()=>{assert.equal(isWithinQuietHours('2026-12-15T23:30:00',{start:'22:00',end:'07:00'}),true);assert.equal(isWithinQuietHours('2026-12-15T08:00:00',{start:'22:00',end:'07:00'}),false);});
+test('supports daytime quiet windows and validates configuration',()=>{assert.equal(isWithinQuietHours('2026-12-15T13:00:00',{start:'12:00',end:'14:00'}),true);assert.throws(()=>isWithinQuietHours(new Date(),{start:'25:00'}),/HH:MM/);});
