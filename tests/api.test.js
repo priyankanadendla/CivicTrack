@@ -272,3 +272,10 @@ test('department search matches department names and categories', async () => {
   assert.equal(body.total, 1);
   assert.equal(body.departments[0].id, 'd3');
 });
+
+test('priority queue excludes closed cases and ranks high priority first', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/priority-queue');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 2);
+  assert.equal(body.complaints[0].priority, 'High');
+});
