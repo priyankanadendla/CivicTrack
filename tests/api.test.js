@@ -174,3 +174,12 @@ test('server-side complaint search matches reference and issue text', async () =
   const empty = await jsonRequest('/api/complaints/search');
   assert.equal(empty.response.status, 400);
 });
+
+test('complaint filters combine status and priority', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/filter?status=Submitted&priority=High');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 1);
+  assert.equal(body.complaints[0].reference, 'CT-1001');
+  const invalid = await jsonRequest('/api/complaints/filter?status=Unknown');
+  assert.equal(invalid.response.status, 400);
+});
