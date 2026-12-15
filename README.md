@@ -25,6 +25,9 @@ No third-party npm packages are required. The application stores demo records in
 - CSV export: http://localhost:4200/api/complaints/export.csv
 - CSV import: POST http://localhost:4200/api/complaints/import with a JSON body containing a `csv` string (maximum 100 records)
 - Data integrity audit: http://localhost:4200/api/data/integrity
+- Citizen tracking: http://localhost:4200/api/track/CT-1001?citizen=Demo%20Citizen
+- Feedback analytics: http://localhost:4200/api/analytics/feedback
+- Operations queue: http://localhost:4200/api/operations/queue
 - Complaint search: http://localhost:4200/api/complaints/search?q=street&status=In%20Progress&page=1&pageSize=10
 
 Stop the server with `Ctrl + C`.
@@ -41,10 +44,14 @@ Stop the server with `Ctrl + C`.
 - Validated CSV bulk import (up to 100 complaints) with all-or-nothing validation
 - Live dataset-integrity audit endpoint for duplicate IDs/references and invalid relationships
 - Baseline browser security headers and static-path traversal protection
+- Citizen-facing complaint tracking with reference/name verification and privacy-limited responses
+- Resolution feedback with one submission per complaint and aggregate satisfaction metrics
+- SLA-aware operations queue with priority ordering
+- Status transition validation and timestamped complaint history
 - Responsive browser interface
 
 ## Notes
-This is a runnable local demonstration/MVP. It is not production-ready: it has no real user authentication, role-based access control, email/SMS integration, or production database. Do not use it for real personal or citizen data. Back up `data.json` before resetting or moving the project.
+This is a runnable local demonstration/MVP. Citizen tracking uses a reference plus registered name as a basic lookup check, not strong authentication. It is not production-ready: it has no real user authentication, role-based access control, email/SMS delivery, or production database. Do not use it for real personal or citizen data. Back up `data.json` before resetting or moving the project.
 
 ## API query options
 
