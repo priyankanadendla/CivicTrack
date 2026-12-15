@@ -279,3 +279,10 @@ test('priority queue excludes closed cases and ranks high priority first', async
   assert.equal(body.total, 2);
   assert.equal(body.complaints[0].priority, 'High');
 });
+
+test('readiness endpoint confirms data store and core collections', async () => {
+  const { response, body } = await jsonRequest('/api/health/ready');
+  assert.equal(response.status, 200);
+  assert.equal(body.status, 'ready');
+  assert.equal(body.checks.dataStore, 'ok');
+});
