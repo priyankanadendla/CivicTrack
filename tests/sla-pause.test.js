@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {calculatePausedMilliseconds}=require('../lib/sla-pause');
+test('sums and clips pause windows',()=>{const e=[{type:'paused',at:'2026-12-01T10:00:00Z'},{type:'resumed',at:'2026-12-01T12:00:00Z'}];assert.equal(calculatePausedMilliseconds(e),7200000);assert.equal(calculatePausedMilliseconds(e,{from:'2026-12-01T11:00:00Z',to:'2026-12-01T11:30:00Z'}),1800000);});
+test('rejects invalid sequences',()=>{assert.throws(()=>calculatePausedMilliseconds([{type:'resumed',at:'2026-12-01'}]),/not paused/);assert.throws(()=>calculatePausedMilliseconds([{type:'paused',at:'2026-12-01'},{type:'paused',at:'2026-12-02'}]),/already paused/);});
