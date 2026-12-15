@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {createBackupManifest,verifyBackupManifest}=require('../lib/backup-manifest');
+test('checksums ignore object key order',()=>{const a=createBackupManifest({b:2,a:1},'2026-12-15T00:00:00Z'),b=createBackupManifest({a:1,b:2},'2026-12-15T00:00:00Z');assert.equal(a.checksum,b.checksum);assert.equal(verifyBackupManifest({a:1,b:2},a),true);});
+test('detects changed data and malformed manifests',()=>{const m=createBackupManifest({count:2});assert.equal(verifyBackupManifest({count:3},m),false);assert.equal(verifyBackupManifest({},null),false);});
