@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {hashAuditEvent,verifyAuditChain}=require('../lib/audit-chain');
+test('verifies a linked sequence of audit events',()=>{const event1={action:'created',id:'1'},h1=hashAuditEvent(event1);const event2={action:'updated',id:'1'},h2=hashAuditEvent(event2,h1);assert.deepEqual(verifyAuditChain([{event:event1,previousHash:'GENESIS',hash:h1},{event:event2,previousHash:h1,hash:h2}]),{valid:true,invalidIndex:null});});
+test('detects tampered events and broken links',()=>{assert.equal(verifyAuditChain([{event:{action:'x'},previousHash:'GENESIS',hash:'bad'}]).valid,false);});
