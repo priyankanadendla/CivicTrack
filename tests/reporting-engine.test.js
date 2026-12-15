@@ -10,7 +10,7 @@ const records = [
 ];
 
 test('filters complaints by period, department, status and search text', () => {
-  assert.equal(report.filterComplaints(records, { start: '2026-01-02', end: '2026-01-03', departments: ['Roads'] }).length, 1);
+  assert.equal(report.filterComplaints(records, { start: '2026-01-01', end: '2026-01-03', departments: ['Roads'] }).length, 1);
   assert.equal(report.filterComplaints(records, { start: '2026-01-01', end: '2026-01-03', search: 'sanitation' }).length, 1);
 });
 
