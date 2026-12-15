@@ -286,3 +286,12 @@ test('readiness endpoint confirms data store and core collections', async () => 
   assert.equal(body.status, 'ready');
   assert.equal(body.checks.dataStore, 'ok');
 });
+
+test('JSON export is downloadable and contains application collections', async () => {
+  const response = await fetch(`${baseUrl}/api/data/export`);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-disposition'), /civictrack-export\.json/);
+  assert.ok(Array.isArray(body.data.complaints));
+  assert.ok(Array.isArray(body.data.departments));
+});
