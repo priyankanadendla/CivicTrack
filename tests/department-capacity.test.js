@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {assessDepartmentCapacity}=require('../lib/department-capacity');
+test('reports capacity bands',()=>{assert.equal(assessDepartmentCapacity({activeCount:2,capacity:10}).status,'available');assert.equal(assessDepartmentCapacity({activeCount:7,capacity:10,incoming:1}).status,'near-capacity');assert.equal(assessDepartmentCapacity({activeCount:10,capacity:10}).status,'over-capacity');});
+test('rejects invalid capacity values',()=>{assert.throws(()=>assessDepartmentCapacity({activeCount:-1,capacity:5}),/non-negative/);assert.throws(()=>assessDepartmentCapacity({activeCount:1,capacity:0}),/at least 1/);});
