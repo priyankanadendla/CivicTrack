@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/repository-acceptance.yml"
+      - ".github/workflows/repository-acceptance.yml"\n      - "lib/**"\n      - "server.js"\n      - "public/**"\n      - "tests/**"
 
 permissions:
   contents: read
@@ -57,6 +57,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: civictrack-acceptance-analysis
-          path: "$RUNNER_TEMP/Metadata_Repo/outputs/"
+          path: "${{ runner.temp }}/Metadata_Repo/outputs/"
           if-no-files-found: warn
           retention-days: 14
