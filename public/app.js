@@ -24,7 +24,7 @@ async function complaintTable(){
     const result=await api('/complaints/search?'+params.toString());
     const rows=result.items;
     $('#content').innerHTML=`<div class="panel">
-      <h2>Complaint register <span style="font-weight:400;color:#899799">· ${result.total} records</span></h2>
+      <div class="register-heading"><h2>Complaint register <span style="font-weight:400;color:#899799">· ${result.total} records</span></h2><a class="export-link" href="/api/complaints/export.csv">Export CSV</a><label class="import-link">Import CSV<input id="complaint-import" type="file" accept=".csv,text/csv" hidden></label></div>
       <div class="filters">
         <label class="filter-search">Search<input id="complaint-search" type="search" placeholder="Search reference, issue, citizen or area" value="${esc(complaintSearchState.search)}"></label>
         <label>Status<select id="filter-status"><option value="">All statuses</option>${['Submitted','In Progress','Resolved','Rejected'].map(v=>`<option value="${v}" ${complaintSearchState.status===v?'selected':''}>${v}</option>`).join('')}</select></label>
@@ -41,6 +41,18 @@ async function complaintTable(){
         </div>
       </div>
     </div>`;
+    $('#complaint-import').onchange=async(event)=>{
+      const file=event.target.files?.[0];
+      if(!file)return;
+      if(file.size>1024*1024){toast('CSV file must be 1 MB or smaller');event.target.value='';return;}
+      try{
+        const csv=await file.text();
+        const result=await api('/complaints/import',{method:'POST',body:JSON.stringify({csv})});
+        toast(`${result.imported} complaints imported successfully`);
+        await load();
+      }catch(error){toast(error.message)}
+      finally{event.target.value=''}
+    };
     const refresh=()=>{
       complaintSearchState={
         ...complaintSearchState,
