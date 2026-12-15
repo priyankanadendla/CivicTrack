@@ -40,6 +40,7 @@ before(async () => {
       ...process.env,
       PORT: String(port),
       CIVICTRACK_DATA_FILE: path.join(tempDir, 'data.json'),
+      CIVICTRACK_AUDIT_FILE: path.join(tempDir, 'audit-log.jsonl'),
     },
     stdio: 'ignore',
   });
@@ -109,6 +110,9 @@ test('complaint can be created, updated and deleted', async () => {
   });
   assert.equal(updated.response.status, 200);
   assert.equal(updated.body.status, 'In Progress');
+  const history = await jsonRequest(`/api/complaints/${created.body.id}/history`);
+  assert.equal(history.response.status, 200);
+  assert.deepEqual(history.body.map((event) => event.action), ['created', 'status_changed']);
 
   const deleted = await jsonRequest(`/api/complaints/${created.body.id}`, {
     method: 'DELETE',
