@@ -1,4 +1,5 @@
 name: Repository acceptance analysis
+# Manual analysis can also be started from the Actions tab.
 
 on:
   workflow_dispatch:
