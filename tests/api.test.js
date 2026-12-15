@@ -206,3 +206,52 @@ test('data integrity endpoint reports the live dataset as valid', async () => {
   assert.equal(body.departmentCount, 4);
   assert.deepEqual(body.errors, []);
 });
+
+
+test('CSV import creates valid complaints in one batch', async () => {
+  const csv = [
+    'title,citizen,area,priority,description',
+    'Damaged footpath,Test Citizen,Ward 8,High,Near the library',
+    'Overflowing bin,Another Citizen,Ward 2,Medium,Main road',
+  ].join('\\n');
+  const { response, body } = await jsonRequest('/api/complaints/import', {
+    method: 'POST',
+    body: JSON.stringify({ csv }),
+  });
+  assert.equal(response.status, 201);
+  assert.equal(body.imported, 2);
+  assert.ok(body.complaints.every((item) => item.id && item.reference && item.createdAt));
+});
+
+test('CSV import rejects invalid rows without partially importing', async () => {
+  const csv = [
+    'title,citizen,area,priority',
+    'Valid complaint,Test Citizen,Ward 8,High',
+    'Invalid complaint,,Ward 2,Medium',
+  ].join('\\n');
+  const { response, body } = await jsonRequest('/api/complaints/import', {
+    method: 'POST',
+    body: JSON.stringify({ csv }),
+  });
+  assert.equal(response.status, 400);
+  assert.match(body.error, /no records were imported/i);
+  assert.equal(body.validation.invalidCount, 1);
+  const remaining = await jsonRequest('/api/complaints');
+  assert.equal(remaining.body.length, 3);
+});
+
+test('CSV import enforces required headers and batch size', async () => {
+  const missing = await jsonRequest('/api/complaints/import', {
+    method: 'POST',
+    body: JSON.stringify({ csv: 'title,area\\nRoad issue,Ward 1' }),
+  });
+  assert.equal(missing.response.status, 400);
+  assert.match(missing.body.error, /citizen/);
+  const tooManyRows = ['title,citizen,area', ...Array.from({ length: 101 }, (_, i) => `Issue ${i},Citizen,Ward 1`)].join('\\n');
+  const oversized = await jsonRequest('/api/complaints/import', {
+    method: 'POST',
+    body: JSON.stringify({ csv: tooManyRows }),
+  });
+  assert.equal(oversized.response.status, 400);
+  assert.match(oversized.body.error, /limit/i);
+});
