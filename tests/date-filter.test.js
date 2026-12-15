@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {filterByDateRange}=require('../lib/date-filter');
+test('filters records inclusively by date range',()=>{const rows=[{id:1,createdAt:'2026-12-01T00:00:00Z'},{id:2,createdAt:'2026-12-10T00:00:00Z'},{id:3,createdAt:'2026-12-20T00:00:00Z'}];assert.deepEqual(filterByDateRange(rows,{from:'2026-12-10',to:'2026-12-10'}).map(x=>x.id),[2]);});
+test('rejects reversed and malformed ranges',()=>{assert.throws(()=>filterByDateRange([],{from:'2026-12-20',to:'2026-12-01'}),/invalid/);assert.throws(()=>filterByDateRange([],{from:'bad-date'}),/invalid/);});
