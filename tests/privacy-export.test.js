@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {anonymizeComplaints}=require('../lib/privacy-export');
+test('replaces identities consistently and redacts contact fields',()=>{const r=anonymizeComplaints([{citizen:'Ravi',email:'r@example.com',description:'Call 9876543210'},{citizen:'Ravi',phone:'9876543210'},{citizen:'Sana'}]);assert.equal(r[0].citizen,'Citizen-1');assert.equal(r[1].citizen,'Citizen-1');assert.equal(r[2].citizen,'Citizen-2');assert.equal(r[0].email,'[redacted]');assert.match(r[0].description,/redacted/);});
+test('does not mutate source rows',()=>{const input=[{citizen:'A'}];anonymizeComplaints(input);assert.equal(input[0].citizen,'A');});
