@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {isDepartmentAvailable}=require('../lib/service-hours');
+test('checks weekly opening intervals',()=>{const hours={mon:{open:'09:00',close:'17:00'}};assert.equal(isDepartmentAvailable('2026-12-14T10:00:00',hours),true);assert.equal(isDepartmentAvailable('2026-12-14T18:00:00',hours),false);});
+test('supports overnight shifts and closed days',()=>{const hours={mon:{open:'20:00',close:'06:00'}};assert.equal(isDepartmentAvailable('2026-12-14T23:00:00',hours),true);assert.equal(isDepartmentAvailable('2026-12-15T10:00:00',hours),false);});
