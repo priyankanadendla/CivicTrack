@@ -142,3 +142,19 @@ test('unknown API routes return 404', async () => {
   assert.equal(response.status, 404);
   assert.match(body.error, /not found/i);
 });
+
+test('departments can be created and updated with duplicate protection', async () => {
+  const created = await jsonRequest('/api/departments', { method: 'POST', body: JSON.stringify({ name: 'Parks', category: 'Public spaces' }) });
+  assert.equal(created.response.status, 201);
+  assert.ok(created.body.id);
+  const duplicate = await jsonRequest('/api/departments', { method: 'POST', body: JSON.stringify({ name: 'parks' }) });
+  assert.equal(duplicate.response.status, 409);
+  const updated = await jsonRequest(`/api/departments/${created.body.id}`, { method: 'PUT', body: JSON.stringify({ name: 'Parks & Gardens', category: 'Green spaces' }) });
+  assert.equal(updated.response.status, 200);
+  assert.equal(updated.body.name, 'Parks & Gardens');
+});
+
+test('department deletion is blocked while complaints use it', async () => {
+  const response = await jsonRequest('/api/departments/d1', { method: 'DELETE' });
+  assert.equal(response.response.status, 409);
+});
