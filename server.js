@@ -12,6 +12,7 @@ const PORT = Number(process.env.PORT) || 4200;
 const MAX_BODY_BYTES = 1024 * 1024;
 const STATUSES = new Set(['Submitted', 'In Progress', 'Resolved', 'Rejected']);
 const PRIORITIES = new Set(['Low', 'Medium', 'High']);
+const SEARCH_SORT_FIELDS = new Set(['reference', 'title', 'area', 'department', 'priority', 'status']);
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -109,7 +110,65 @@ function validateComplaint(input, existing = {}) {
   return null;
 }
 
+function getComplaintAnalytics(data) {
+  const complaints = data.complaints;
+  const countBy = (field, values) => Object.fromEntries(
+    values.map((value) => [value, complaints.filter((item) => item[field] === value).length]),
+  );
+  const resolved = complaints.filter((item) => item.status === 'Resolved').length;
+  return {
+    total: complaints.length,
+    statusCounts: countBy('status', [...STATUSES]),
+    priorityCounts: countBy('priority', [...PRIORITIES]),
+    departmentCounts: Object.fromEntries(data.departments.map((department) => [
+      department.name, complaints.filter((item) => item.department === department.name).length,
+    ])),
+    resolutionRate: complaints.length ? Math.round((resolved / complaints.length) * 100) : 0,
+  };
+}
+
+function searchComplaints(complaints, params) {
+  const query = (params.get('q') || '').trim().toLowerCase();
+  const status = params.get('status') || '';
+  const priority = params.get('priority') || '';
+  const department = params.get('department') || '';
+  const sortBy = params.get('sortBy') || 'reference';
+  const sortOrder = params.get('sortOrder') || 'asc';
+  const page = Number(params.get('page') || 1);
+  const pageSize = Number(params.get('pageSize') || 10);
+  if (status && !STATUSES.has(status)) return { error: 'Unsupported status filter.' };
+  if (priority && !PRIORITIES.has(priority)) return { error: 'Unsupported priority filter.' };
+  if (!SEARCH_SORT_FIELDS.has(sortBy)) return { error: 'Unsupported sort field.' };
+  if (!['asc', 'desc'].includes(sortOrder)) return { error: 'Sort order must be asc or desc.' };
+  if (!Number.isInteger(page) || page < 1) return { error: 'Page must be a positive integer.' };
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return { error: 'Page size must be between 1 and 100.' };
+  const filtered = complaints.filter((item) => {
+    const matchesQuery = !query || [item.reference, item.title, item.description, item.citizen, item.area, item.department]
+      .some((value) => String(value || '').toLowerCase().includes(query));
+    return matchesQuery && (!status || item.status === status)
+      && (!priority || item.priority === priority) && (!department || item.department === department);
+  });
+  filtered.sort((left, right) => {
+    const comparison = String(left[sortBy] || '').toLowerCase()
+      .localeCompare(String(right[sortBy] || '').toLowerCase(), undefined, { numeric: true });
+    return sortOrder === 'desc' ? -comparison : comparison;
+  });
+  const total = filtered.length;
+  return { items: filtered.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total, totalPages: Math.ceil(total / pageSize) };
+}
+
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/analytics/overview' && req.method === 'GET') {
+    try { return sendJson(res, 200, getComplaintAnalytics(readData())); }
+    catch { return sendJson(res, 500, { error: 'Unable to calculate complaint analytics.' }); }
+  }
+  if (url.pathname === '/api/complaints/search' && req.method === 'GET') {
+    try {
+      const result = searchComplaints(readData().complaints, url.searchParams);
+      if (result.error) return sendJson(res, 400, { error: result.error });
+      return sendJson(res, 200, result);
+    } catch { return sendJson(res, 500, { error: 'Unable to search complaints.' }); }
+  }
   if (url.pathname === '/api/dashboard/summary' && req.method === 'GET') {
       const records = readData().complaints;
       const total = records.length;
@@ -207,8 +266,16 @@ async function handleApi(req, res, url) {
   return sendJson(res, 405, { error: 'Department changes are not supported yet.' });
 }
 
+function applySecurityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+}
 function createServer() {
   return http.createServer(async (req, res) => {
+    applySecurityHeaders(res);
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname.startsWith('/api/')) {
       try {
@@ -224,9 +291,12 @@ function createServer() {
       return res.end('Method not allowed');
     }
 
-    const requestedPath = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
+    let requestedPath;
+    try { requestedPath = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname); }
+    catch { res.writeHead(400); return res.end('Invalid URL path'); }
     const filePath = path.resolve(PUBLIC_DIR, `.${requestedPath}`);
-    if (!filePath.startsWith(PUBLIC_DIR + path.sep)) {
+    const relativePath = path.relative(PUBLIC_DIR, filePath);
+    if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
       res.writeHead(403);
       return res.end('Forbidden');
     }
@@ -251,4 +321,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, validateComplaint, readData, writeData };
+module.exports = { createServer, validateComplaint, readData, writeData, getComplaintAnalytics, searchComplaints };
