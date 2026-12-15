@@ -15,6 +15,12 @@ const { getSlaStatus } = require('./lib/sla');
 const { prioritizeWorkQueue } = require('./lib/work-queue');
 const { buildTimeline } = require('./lib/timeline');
 const { validateTransition } = require('./lib/status-transitions');
+const { createBackup } = require('./lib/data-backup');
+const { anonymizeComplaints } = require('./lib/privacy-export');
+const { hashAuditEvent, verifyAuditChain } = require('./lib/audit-chain');
+const { assessDepartmentCapacity } = require('./lib/department-capacity');
+const { runReadinessChecks } = require('./lib/readiness-checks');
+
 
 
 const ROOT = __dirname;
@@ -45,6 +51,15 @@ const seed = {
     { id: 'p3', reference: 'CT-1003', title: 'Low water pressure', description: 'Water pressure is low in the morning.', citizen: 'Sana Ali', area: 'Market Street', department: 'Water Supply', priority: 'Low', status: 'Resolved' },
   ],
 };
+
+function recordAudit(data, details) {
+  const entries = Array.isArray(data.auditEvents) ? data.auditEvents : [];
+  const event = { ...details, timestamp: new Date().toISOString() };
+  const previousHash = entries.length ? entries[entries.length - 1].hash : 'GENESIS';
+  const hash = hashAuditEvent(event, previousHash);
+  entries.push({ event, previousHash, hash });
+  data.auditEvents = entries;
+}
 
 function ensureDataFile() {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
@@ -170,6 +185,88 @@ function searchComplaints(complaints, params) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/data/backup' && req.method === 'GET') {
+    try {
+      const backup = createBackup(readData());
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="civictrack-backup.json"',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(JSON.stringify(backup, null, 2));
+    } catch {
+      return sendJson(res, 500, { error: 'Unable to create a validated backup.' });
+    }
+  }
+
+  if (url.pathname === '/api/audit/verify' && req.method === 'GET') {
+    const entries = readData().auditEvents || [];
+    const verification = verifyAuditChain(entries);
+    return sendJson(res, 200, {
+      ...verification,
+      eventCount: entries.length,
+      latestHash: entries.length ? entries[entries.length - 1].hash : null,
+    });
+  }
+
+  if (url.pathname === '/api/departments/workload' && req.method === 'GET') {
+    const data = readData();
+    const activeStatuses = new Set(['Submitted', 'In Progress']);
+    const items = data.departments.map((department) => {
+      const related = data.complaints.filter((item) => item.department === department.name);
+      const activeCount = related.filter((item) => activeStatuses.has(item.status)).length;
+      const capacity = Number.isInteger(department.capacity) && department.capacity > 0
+        ? department.capacity : 25;
+      return {
+        id: department.id,
+        name: department.name,
+        category: department.category,
+        totalComplaints: related.length,
+        activeCount,
+        resolvedCount: related.filter((item) => item.status === 'Resolved').length,
+        capacity: assessDepartmentCapacity({ activeCount, capacity, incoming: 0 }),
+      };
+    });
+    return sendJson(res, 200, { totalDepartments: items.length, items });
+  }
+
+  if (url.pathname === '/api/reports/anonymized' && req.method === 'GET') {
+    try {
+      const data = readData();
+      return sendJson(res, 200, {
+        generatedAt: new Date().toISOString(),
+        total: data.complaints.length,
+        complaints: anonymizeComplaints(data.complaints).map((item) => ({
+          reference: item.reference,
+          title: item.title,
+          description: item.description,
+          citizen: item.citizen,
+          area: item.area,
+          department: item.department,
+          priority: item.priority,
+          status: item.status,
+          createdAt: item.createdAt || null,
+        })),
+      });
+    } catch {
+      return sendJson(res, 500, { error: 'Unable to generate anonymized report.' });
+    }
+  }
+
+  if (url.pathname === '/api/operations/readiness' && req.method === 'GET') {
+    const data = readData();
+    const integrity = auditDataset(data);
+    const audit = verifyAuditChain(data.auditEvents || []);
+    const report = runReadinessChecks([
+      { name: 'data_file_readable', check: () => fs.existsSync(DATA_FILE) },
+      { name: 'dataset_integrity', check: () => integrity.valid === true },
+      { name: 'audit_chain', check: () => audit.valid === true },
+      { name: 'departments_configured', check: () => data.departments.length > 0 },
+    ]);
+    return sendJson(res, 200, { ...report, checkedAt: new Date().toISOString() });
+  }
+
   if (url.pathname.startsWith('/api/track/')) {
     const trackParts = url.pathname.slice('/api/track/'.length).split('/');
     const reference = decodeURIComponent(trackParts[0] || '');
@@ -222,6 +319,7 @@ async function handleApi(req, res, url) {
         createdAt: new Date().toISOString(),
       };
       data.feedback.push(entry);
+      recordAudit(data, { type: 'feedback_submitted', complaintId: complaint.id, rating: entry.rating });
       writeData(data);
       return sendJson(res, 201, { ok: true, feedback: { rating: entry.rating, createdAt: entry.createdAt } });
     }
@@ -315,6 +413,7 @@ async function handleApi(req, res, url) {
         };
       });
       data.complaints.unshift(...complaints);
+      recordAudit(data, { type: 'complaints_imported', count: complaints.length });
       writeData(data);
       return sendJson(res, 201, { imported: complaints.length, complaints });
     } catch {
@@ -410,9 +509,10 @@ async function handleApi(req, res, url) {
   if (req.method !== 'POST' && !id) return sendJson(res, 400, { error: 'A record ID is required.' });
 
   if (req.method === 'DELETE') {
-    const originalLength = data[collection].length;
+    const existing = data[collection].find((item) => item.id === id);
+    if (!existing) return sendJson(res, 404, { error: 'Record not found.' });
     data[collection] = data[collection].filter((item) => item.id !== id);
-    if (data[collection].length === originalLength) return sendJson(res, 404, { error: 'Record not found.' });
+    if (collection === 'complaints') recordAudit(data, { type: 'complaint_deleted', complaintId: id, reference: existing.reference });
     writeData(data);
     return sendJson(res, 200, { ok: true });
   }
@@ -447,6 +547,7 @@ async function handleApi(req, res, url) {
         statusHistory: [{ type: 'submitted', status: input.status || 'Submitted', timestamp: createdAt }],
       };
       data.complaints.unshift(complaint);
+      recordAudit(data, { type: 'complaint_created', complaintId: complaint.id, reference: complaint.reference, priority: complaint.priority });
       writeData(data);
       return sendJson(res, 201, complaint);
     }
@@ -471,6 +572,7 @@ async function handleApi(req, res, url) {
           : [])],
     };
     data.complaints[data.complaints.findIndex((item) => item.id === id)] = updated;
+    recordAudit(data, { type: 'complaint_updated', complaintId: id, status: updated.status });
     writeData(data);
     return sendJson(res, 200, updated);
   }
