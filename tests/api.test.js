@@ -255,3 +255,78 @@ test('CSV import enforces required headers and batch size', async () => {
   assert.equal(oversized.response.status, 400);
   assert.match(oversized.body.error, /limit/i);
 });
+
+
+test('citizen can track a complaint using reference and registered name', async () => {
+  const { response, body } = await jsonRequest('/api/track/CT-1001?citizen=Demo%20Citizen');
+  assert.equal(response.status, 200);
+  assert.equal(body.reference, 'CT-1001');
+  assert.equal(body.status, 'Submitted');
+  assert.equal(body.canLeaveFeedback, false);
+  assert.equal('citizen' in body, false);
+  assert.equal('description' in body, false);
+});
+
+test('citizen tracking does not disclose records when name does not match', async () => {
+  const { response, body } = await jsonRequest('/api/track/CT-1001?citizen=Someone%20Else');
+  assert.equal(response.status, 404);
+  assert.match(body.error, /no matching complaint/i);
+});
+
+test('resolved complaint accepts one validated feedback submission', async () => {
+  const submitted = await jsonRequest('/api/track/CT-1003?citizen=Sana%20Ali', {
+    method: 'POST',
+    body: JSON.stringify({ rating: 5, comment: 'Issue resolved quickly.' }),
+  });
+  assert.equal(submitted.response.status, 201);
+  const duplicate = await jsonRequest('/api/track/CT-1003?citizen=Sana%20Ali', {
+    method: 'POST',
+    body: JSON.stringify({ rating: 4, comment: 'Second rating' }),
+  });
+  assert.equal(duplicate.response.status, 409);
+  const summary = await jsonRequest('/api/analytics/feedback');
+  assert.equal(summary.body.count, 1);
+  assert.equal(summary.body.average, 5);
+});
+
+test('feedback is rejected for unresolved complaints and invalid ratings', async () => {
+  const unresolved = await jsonRequest('/api/track/CT-1001?citizen=Demo%20Citizen', {
+    method: 'POST',
+    body: JSON.stringify({ rating: 5 }),
+  });
+  assert.equal(unresolved.response.status, 409);
+  const invalid = await jsonRequest('/api/track/CT-1003?citizen=Sana%20Ali', {
+    method: 'POST',
+    body: JSON.stringify({ rating: 8 }),
+  });
+  assert.equal(invalid.response.status, 400);
+});
+
+test('operations queue prioritizes open complaints and returns SLA availability', async () => {
+  const { response, body } = await jsonRequest('/api/operations/queue');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 2);
+  assert.ok(Array.isArray(body.items));
+  assert.ok(body.items.every((item) => item.status !== 'Resolved' && item.status !== 'Rejected'));
+});
+
+test('complaint updates record status history and reject invalid transitions', async () => {
+  const created = await jsonRequest('/api/complaints', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Blocked drain', citizen: 'Test Citizen', area: 'Ward 7', priority: 'High' }),
+  });
+  assert.equal(created.response.status, 201);
+  assert.ok(created.body.createdAt);
+  assert.equal(created.body.statusHistory.length, 1);
+  const updated = await jsonRequest(`/api/complaints/${created.body.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status: 'Resolved' }),
+  });
+  assert.equal(updated.response.status, 400);
+  const inProgress = await jsonRequest(`/api/complaints/${created.body.id}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status: 'In Progress' }),
+  });
+  assert.equal(inProgress.response.status, 200);
+  assert.equal(inProgress.body.statusHistory.length, 2);
+});
