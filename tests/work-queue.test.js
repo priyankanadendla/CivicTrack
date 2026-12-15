@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {prioritizeWorkQueue}=require('../lib/work-queue');
+test('puts overdue complaints ahead of non-overdue work',()=>{const r=prioritizeWorkQueue([{id:'normal',priority:'High',dueAt:'2026-12-20T00:00:00Z'},{id:'late',priority:'Low',dueAt:'2026-12-14T00:00:00Z'}],'2026-12-15T00:00:00Z');assert.equal(r[0].id,'late');assert.equal(r[0].overdue,true);});
+test('keeps stable order for ties',()=>assert.deepEqual(prioritizeWorkQueue([{id:'a',priority:'Medium'},{id:'b',priority:'Medium'}]).map(x=>x.id),['a','b']));
