@@ -165,3 +165,12 @@ test('department workload includes every department and open counts', async () =
   assert.equal(body.departments.length, 4);
   assert.ok(body.departments.some((item) => item.name === 'Sanitation Department' && item.total === 1 && item.open === 1));
 });
+
+test('server-side complaint search matches reference and issue text', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/search?q=CT-1001');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 1);
+  assert.equal(body.complaints[0].title, 'Garbage not collected');
+  const empty = await jsonRequest('/api/complaints/search');
+  assert.equal(empty.response.status, 400);
+});
