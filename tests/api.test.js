@@ -239,3 +239,11 @@ test('department complaint endpoint scopes records to that department', async ()
   assert.equal(body.department, 'Roads & Infrastructure');
   assert.equal(body.total, 1);
 });
+
+test('public statistics exposes aggregates without citizen personal names', async () => {
+  const { response, body } = await jsonRequest('/api/public/statistics');
+  assert.equal(response.status, 200);
+  assert.equal(body.totalComplaints, 3);
+  assert.deepEqual(Object.keys(body), ['totalComplaints', 'byStatus', 'generatedAt']);
+  assert.equal(JSON.stringify(body).includes('Ravi Kumar'), false);
+});

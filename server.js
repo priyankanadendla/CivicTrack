@@ -110,6 +110,12 @@ function validateComplaint(input, existing = {}) {
 }
 
 async function handleApi(req, res, url) {
+  if (url.pathname === '/api/public/statistics' && req.method === 'GET') {
+      const records = readData().complaints;
+      const byStatus = Object.fromEntries(['Submitted', 'In Progress', 'Resolved', 'Rejected'].map((status) => [status, records.filter((item) => item.status === status).length]));
+      return sendJson(res, 200, { totalComplaints: records.length, byStatus, generatedAt: new Date().toISOString() });
+    }
+
   if (url.pathname.startsWith('/api/departments/') && url.pathname.endsWith('/complaints') && req.method === 'GET') {
       const id = decodeURIComponent(url.pathname.slice('/api/departments/'.length, -'/complaints'.length));
       const data = readData();
