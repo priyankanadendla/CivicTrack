@@ -1,0 +1,4 @@
+'use strict';
+const {test}=require('node:test');const assert=require('node:assert/strict');const {evaluateReopen}=require('../lib/reopen-policy');
+test('allows recent resolutions',()=>assert.equal(evaluateReopen({status:'Resolved',resolvedAt:'2026-12-10',now:'2026-12-15'}).allowed,true));
+test('rejects wrong status, duplicates and expired window',()=>{assert.equal(evaluateReopen({status:'In Progress',resolvedAt:'2026-12-10'}).allowed,false);assert.equal(evaluateReopen({status:'Resolved',resolvedAt:'2026-12-10',hasOpenDuplicate:true}).allowed,false);assert.equal(evaluateReopen({status:'Resolved',resolvedAt:'2026-11-01',now:'2026-12-15'}).allowed,false);});
