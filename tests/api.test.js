@@ -265,3 +265,10 @@ test('complaint receipt returns a citizen-safe subset of fields', async () => {
   const missing = await jsonRequest('/api/complaints/missing/receipt');
   assert.equal(missing.response.status, 404);
 });
+
+test('department search matches department names and categories', async () => {
+  const { response, body } = await jsonRequest('/api/departments/search?q=water');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 1);
+  assert.equal(body.departments[0].id, 'd3');
+});
