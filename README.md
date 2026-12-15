@@ -21,6 +21,8 @@ No third-party npm packages are required. The application stores demo records in
 ## Open the application
 - Frontend: http://localhost:4200
 - Health check: http://localhost:4200/api/health
+- Analytics: http://localhost:4200/api/analytics/overview
+- Complaint search: http://localhost:4200/api/complaints/search?q=street&status=In%20Progress&page=1&pageSize=10
 
 Stop the server with `Ctrl + C`.
 
@@ -30,7 +32,32 @@ Stop the server with `Ctrl + C`.
 - Department directory and complaint routing field
 - Priority and status tracking
 - JSON file persistence through a local API
+- Complaint search API with validated filters, allowlisted sorting and pagination
+- Analytics API with status, priority and department breakdowns
+- Baseline browser security headers and static-path traversal protection
 - Responsive browser interface
 
 ## Notes
 This is a runnable local demonstration/MVP. It is not production-ready: it has no real user authentication, role-based access control, email/SMS integration, or production database. Do not use it for real personal or citizen data. Back up `data.json` before resetting or moving the project.
+
+## API query options
+
+The read-only `GET /api/complaints/search` endpoint accepts:
+- `q`: case-insensitive search across reference, title, description, citizen, area and department
+- `status`: Submitted, In Progress, Resolved or Rejected
+- `priority`: Low, Medium or High
+- `department`: exact department name
+- `page`: positive page number (default 1)
+- `pageSize`: 1–100 records (default 10)
+- `sortBy`: reference, title, area, department, priority or status
+- `sortOrder`: asc or desc
+
+Invalid filters and sort options return HTTP 400. Analytics returns aggregate counts only, without citizen details.
+
+## Tests
+
+Run the built-in Node.js test suite with:
+
+```powershell
+npm test
+```

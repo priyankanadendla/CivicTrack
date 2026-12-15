@@ -145,3 +145,44 @@ test('dashboard summary reports live complaint totals', async () => {
   assert.equal(body.resolved, 1);
   assert.equal(body.resolutionRate, 33);
 });
+
+test('analytics overview returns status, priority and department counts', async () => {
+  const { response, body } = await jsonRequest('/api/analytics/overview');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 3);
+  assert.equal(body.statusCounts.Resolved, 1);
+  assert.equal(body.priorityCounts.High, 1);
+  assert.equal(body.departmentCounts['Water Supply'], 1);
+  assert.equal(body.resolutionRate, 33);
+});
+
+test('complaint search supports filtering, sorting and pagination', async () => {
+  const { response, body } = await jsonRequest('/api/complaints/search?q=street&status=In%20Progress&page=1&pageSize=5');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 1);
+  assert.equal(body.items[0].reference, 'CT-1002');
+  assert.equal(body.page, 1);
+  assert.equal(body.pageSize, 5);
+});
+
+test('complaint search rejects unsupported filters and unsafe sort fields', async () => {
+  const invalidStatus = await jsonRequest('/api/complaints/search?status=Archived');
+  assert.equal(invalidStatus.response.status, 400);
+  const invalidSort = await jsonRequest('/api/complaints/search?sortBy=__proto__');
+  assert.equal(invalidSort.response.status, 400);
+  const invalidPageSize = await jsonRequest('/api/complaints/search?pageSize=500');
+  assert.equal(invalidPageSize.response.status, 400);
+});
+
+test('static and API responses include security headers', async () => {
+  const response = await fetch(`${baseUrl}/`);
+  assert.equal(response.headers.get('x-frame-options'), 'DENY');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.match(response.headers.get('content-security-policy'), /default-src 'self'/);
+});
+
+test('static file traversal attempts are rejected', async () => {
+  const response = await fetch(`${baseUrl}/..%2Fserver.js`);
+  assert.ok([400, 403, 404].includes(response.status));
+});
