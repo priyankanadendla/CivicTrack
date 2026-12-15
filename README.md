@@ -24,6 +24,10 @@ No third-party npm packages are required. The application stores demo records in
 
 Stop the server with `Ctrl + C`.
 
+## API reference
+
+The OpenAPI 3.0 specification is available at [`/openapi.yaml`](http://localhost:4200/openapi.yaml) while the app is running. It documents health, complaint search/pagination, complaint CRUD and history, and department endpoints.
+
 ## Included features
 - Civic dashboard with complaint status counts
 - Complaint submission, editing, status updates and deletion
