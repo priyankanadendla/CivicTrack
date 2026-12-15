@@ -345,3 +345,50 @@ test('complaint updates record status history and reject invalid transitions', a
   assert.equal(inProgress.response.status, 200);
   assert.equal(inProgress.body.statusHistory.length, 2);
 });
+
+
+test('data backup endpoint returns a versioned downloadable snapshot', async () => {
+  const response = await fetch(`${baseUrl}/api/data/backup`);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-disposition'), /civictrack-backup\.json/);
+  assert.equal(body.format, 'civictrack-backup');
+  assert.equal(body.version, 1);
+  assert.ok(Array.isArray(body.data.complaints));
+});
+
+test('department workload report includes capacity and resolution counts', async () => {
+  const { response, body } = await jsonRequest('/api/departments/workload');
+  assert.equal(response.status, 200);
+  assert.equal(body.totalDepartments, 4);
+  assert.ok(body.items.every((item) => item.capacity && Number.isInteger(item.activeCount)));
+});
+
+test('anonymized report removes citizen names and redacts contact details', async () => {
+  const { response, body } = await jsonRequest('/api/reports/anonymized');
+  assert.equal(response.status, 200);
+  assert.equal(body.total, 3);
+  assert.ok(body.complaints.every((item) => /^Citizen-/.test(item.citizen)));
+  assert.ok(body.complaints.every((item) => !String(item.description).includes('@')));
+});
+
+test('audit chain records complaint changes and verifies integrity', async () => {
+  const created = await jsonRequest('/api/complaints', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Audit trail issue', citizen: 'Audit Tester', area: 'Ward 5' }),
+  });
+  assert.equal(created.response.status, 201);
+  const { response, body } = await jsonRequest('/api/audit/verify');
+  assert.equal(response.status, 200);
+  assert.equal(body.valid, true);
+  assert.ok(body.eventCount >= 1);
+  assert.match(body.latestHash, /^[a-f0-9]{64}$/);
+});
+
+test('readiness endpoint reports dataset, audit and department checks', async () => {
+  const { response, body } = await jsonRequest('/api/operations/readiness');
+  assert.equal(response.status, 200);
+  assert.ok(Array.isArray(body.checks));
+  assert.ok(body.checks.some((item) => item.name === 'dataset_integrity'));
+  assert.ok(body.checks.some((item) => item.name === 'audit_chain'));
+});
