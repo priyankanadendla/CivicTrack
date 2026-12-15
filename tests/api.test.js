@@ -232,3 +232,10 @@ test('department detail endpoint returns a known department', async () => {
   const missing = await jsonRequest('/api/departments/unknown');
   assert.equal(missing.response.status, 404);
 });
+
+test('department complaint endpoint scopes records to that department', async () => {
+  const { response, body } = await jsonRequest('/api/departments/d2/complaints');
+  assert.equal(response.status, 200);
+  assert.equal(body.department, 'Roads & Infrastructure');
+  assert.equal(body.total, 1);
+});
