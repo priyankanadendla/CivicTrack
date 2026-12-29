@@ -33,7 +33,7 @@ async function dashboard(){
     </div>
     <div class="dashboard-grid">
       <section class="panel insight-panel"><div class="section-head"><div><h2>Complaint status</h2><p class="muted">Current distribution across all reports</p></div><span class="subtle-tag">OVERVIEW</span></div>
-        <div class="status-visual"><div class="donut" style="--resolved:${total?counts.resolved/total*100:0}%;--progress:${total?(counts.resolved+counts.progress)/total*100:0}%"><div><strong>${total}</strong><span>RECORDS</span></div></div>
+        <div class="status-visual"><div class="donut" style="--resolved:${total?counts.resolved/total*100:0}%;--progress:${total?(counts.resolved+counts.progress)/total*100:0}%;--submitted:${total?(counts.resolved+counts.progress+counts.submitted)/total*100:0}%"><div><strong>${total}</strong><span>RECORDS</span></div></div>
           <div class="status-legend">
             <div><span class="legend-dot submitted"></span><span>Submitted</span><b>${counts.submitted}</b></div>
             <div><span class="legend-dot inprogress"></span><span>In progress</span><b>${counts.progress}</b></div>
