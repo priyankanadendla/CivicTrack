@@ -5,7 +5,71 @@ function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 function toast(s){let t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2300)}
 async function load(){data=await api('/data');render()}
 function render(){$('#title').textContent=meta[view][0];$('#subtitle').textContent=meta[view][1];$('#add').style.display=['dashboard','complaints'].includes(view)?'inline-block':'none';$('#add').textContent=view==='complaints'?'＋ New complaint':'＋ New complaint';document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===view));view==='dashboard'?dashboard():view==='complaints'?complaintTable():view==='tracking'?trackingView():view==='reports'?reportsView():departmentView()}
-function dashboard(){let all=data.complaints,open=all.filter(x=>x.status==='Submitted').length,progress=all.filter(x=>x.status==='In Progress').length,resolved=all.filter(x=>x.status==='Resolved').length;$('#content').innerHTML=`<div class="cards"><div class="card"><span>Total complaints</span><strong>${all.length}</strong><small>All reported issues</small></div><div class="card"><span>Submitted</span><strong>${open}</strong><small>Awaiting action</small></div><div class="card"><span>In progress</span><strong>${progress}</strong><small>Being addressed</small></div><div class="card"><span>Resolved</span><strong>${resolved}</strong><small>Completed cases</small></div></div><div class="split"><div class="panel"><h2>Recent complaints</h2><p class="muted">Latest citizen reports</p>${tableMarkup(all.slice(0,5),false)}</div><div class="panel"><h2>Department overview</h2><p class="muted">Responsible service teams</p>${data.departments.map(d=>`<div class="dept"><b>${esc(d.name)}</b><span>${esc(d.category)}</span></div>`).join('')}</div></div>`}
+async function dashboard(){
+  const all=data.complaints;
+  const total=all.length;
+  const counts={
+    submitted:all.filter(x=>x.status==='Submitted').length,
+    progress:all.filter(x=>x.status==='In Progress').length,
+    resolved:all.filter(x=>x.status==='Resolved').length,
+    rejected:all.filter(x=>x.status==='Rejected').length
+  };
+  const active=counts.submitted+counts.progress;
+  const resolutionRate=total?Math.round(counts.resolved/total*100):0;
+  const highPriority=all.filter(x=>x.priority==='High'&&!['Resolved','Rejected'].includes(x.status)).length;
+  const priorities=['High','Medium','Low'].map(name=>({name,count:all.filter(x=>x.priority===name).length}));
+  const departments=data.departments.map(d=>({
+    ...d,
+    active:all.filter(x=>x.department===d.name&&!['Resolved','Rejected'].includes(x.status)).length,
+    total:all.filter(x=>x.department===d.name).length
+  })).sort((a,b)=>b.active-a.active);
+  const recent=all.slice().sort((a,b)=>new Date(b.updatedAt||b.createdAt||0)-new Date(a.updatedAt||a.createdAt||0)).slice(0,6);
+  $('#content').innerHTML=`<div class="dashboard-intro"><div><span class="live-pill">● LIVE SERVICE OVERVIEW</span><h2>Good day, operations team</h2><p>Here is the latest picture of citizen requests and service delivery.</p></div><div class="updated-stamp">Updated just now<br><small>Local project data</small></div></div>
+    <div class="cards metric-cards">
+      <div class="card metric-card"><span>Total complaints</span><strong>${total}</strong><small>All recorded requests</small><i class="metric-icon">▤</i></div>
+      <div class="card metric-card"><span>Active workload</span><strong>${active}</strong><small>${counts.submitted} awaiting · ${counts.progress} in progress</small><i class="metric-icon">◷</i></div>
+      <div class="card metric-card"><span>Resolved cases</span><strong>${counts.resolved}</strong><small>${resolutionRate}% resolution rate</small><i class="metric-icon">✓</i></div>
+      <div class="card metric-card"><span>High priority active</span><strong>${highPriority}</strong><small>Needs focused attention</small><i class="metric-icon">!</i></div>
+    </div>
+    <div class="dashboard-grid">
+      <section class="panel insight-panel"><div class="section-head"><div><h2>Complaint status</h2><p class="muted">Current distribution across all reports</p></div><span class="subtle-tag">OVERVIEW</span></div>
+        <div class="status-visual"><div class="donut" style="--resolved:${total?counts.resolved/total*100:0}%;--progress:${total?(counts.resolved+counts.progress)/total*100:0}%"><div><strong>${total}</strong><span>RECORDS</span></div></div>
+          <div class="status-legend">
+            <div><span class="legend-dot submitted"></span><span>Submitted</span><b>${counts.submitted}</b></div>
+            <div><span class="legend-dot inprogress"></span><span>In progress</span><b>${counts.progress}</b></div>
+            <div><span class="legend-dot resolved"></span><span>Resolved</span><b>${counts.resolved}</b></div>
+            <div><span class="legend-dot rejected"></span><span>Rejected</span><b>${counts.rejected}</b></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel insight-panel"><div class="section-head"><div><h2>Priority distribution</h2><p class="muted">Demand by reported urgency</p></div><span class="subtle-tag">PRIORITY</span></div>
+        <div class="priority-bars">${priorities.map(p=>`<div class="priority-row"><div><span>${p.name} priority</span><b>${p.count}</b></div><div class="bar-track"><span class="bar-fill ${p.name.toLowerCase()}" style="width:${total?p.count/total*100:0}%"></span></div></div>`).join('')}</div>
+        <div class="insight-note"><b>${highPriority} active high-priority cases</b><span>Review these first in the operations queue.</span></div>
+      </section>
+    </div>
+    <div class="dashboard-grid lower-grid">
+      <section class="panel"><div class="section-head"><div><h2>Department workload</h2><p class="muted">Active complaints by service team</p></div><button class="text-action" data-go="departments">View departments →</button></div>
+        <div class="department-bars">${departments.slice(0,6).map(d=>`<div class="department-row"><div><b>${esc(d.name)}</b><span>${d.active} active / ${d.total} total</span></div><div class="bar-track"><span class="bar-fill department-fill" style="width:${Math.max(3,active?d.active/Math.max(...departments.map(x=>x.active),1)*100:0)}%"></span></div></div>`).join('')||'<p class="empty">No department data available.</p>'}</div>
+      </section>
+      <section class="panel"><div class="section-head"><div><h2>Service health</h2><p class="muted">Quick operational indicators</p></div><span class="health-indicator">● DEMO</span></div>
+        <div class="health-stat"><span>Resolution progress</span><b>${resolutionRate}%</b></div><div class="health-track"><span style="width:${resolutionRate}%"></span></div>
+        <div class="health-stat"><span>Rejected requests</span><b>${counts.rejected}</b></div>
+        <div class="health-stat"><span>Departments configured</span><b>${data.departments.length}</b></div>
+        <button class="secondary wide-action" data-go="reports">Open operations & reports</button>
+      </section>
+    </div>
+    <section class="panel recent-panel"><div class="section-head"><div><h2>Recently updated complaints</h2><p class="muted">Latest activity from the complaint register</p></div><button class="text-action" data-go="complaints">Open complaint register →</button></div>${tableMarkup(recent,false)}</section>
+    <section class="panel queue-panel" id="priority-queue"><div class="section-head"><div><h2>Priority operations queue</h2><p class="muted">Open cases ordered by operational urgency</p></div><span class="subtle-tag">SLA AWARE</span></div><p class="muted">Loading queue…</p></section>`;
+  $('#content').querySelectorAll('[data-go]').forEach(button=>button.onclick=()=>{view=button.dataset.go;render()});
+  try{
+    const queue=await api('/operations/queue');
+    const items=Array.isArray(queue.items)?queue.items.slice(0,5):[];
+    const queueEl=$('#priority-queue');
+    if(!queueEl)return;
+    queueEl.innerHTML=`<div class="section-head"><div><h2>Priority operations queue</h2><p class="muted">${queue.total??items.length} active cases · ordered by urgency</p></div><span class="subtle-tag">SLA AWARE</span></div>
+      ${items.length?`<div class="queue-list">${items.map(item=>{const sla=String(item.sla?.status||'unavailable');const label=sla.replaceAll('-',' ');return `<div class="queue-item"><div class="queue-priority ${String(item.priority||'').toLowerCase()}">${esc(item.priority||'Normal')}</div><div class="queue-main"><b>${esc(item.title||'Untitled complaint')}</b><span>${esc(item.reference||'')} · ${esc(item.department||'Unassigned')}</span></div><div class="queue-meta">${statusBadge(item.status||'Submitted')}<small class="sla-label">${esc(label)}</small></div></div>`}).join('')}</div>`:'<p class="empty">No active cases in the operations queue.</p>'}`;
+  }catch(error){const queueEl=$('#priority-queue');if(queueEl)queueEl.innerHTML='<div class="section-head"><div><h2>Priority operations queue</h2><p class="muted">Queue service is temporarily unavailable.</p></div></div>'}
+}
 function statusBadge(s){let cl=s==='Resolved'?'':s==='In Progress'?'progress':s==='Rejected'?'rejected':'pending';return `<span class="badge ${cl}">${esc(s)}</span>`}
 function tableMarkup(rows,actions=true){return `<div class="table-wrap"><table><thead><tr><th>REFERENCE</th><th>ISSUE</th><th>AREA</th><th>DEPARTMENT</th><th>STATUS</th>${actions?'<th>ACTIONS</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.reference)}</td><td><b>${esc(r.title)}</b><br><small>${esc(r.citizen)}</small></td><td>${esc(r.area)}</td><td>${esc(r.department)}</td><td>${statusBadge(r.status)}</td>${actions?`<td><div class="actions"><button data-edit="${r.id}">Edit</button><button data-delete="${r.id}">Delete</button></div></td>`:''}</tr>`).join('')||`<tr><td colspan="${actions?6:5}" class="empty">No complaints found.</td></tr>`}</tbody></table></div>`}
 let complaintSearchState={search:'',status:'',priority:'',department:'',page:1,pageSize:10};
